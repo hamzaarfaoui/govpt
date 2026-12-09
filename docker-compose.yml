@@ -29,8 +29,6 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/dumps:/dumps
-    ports:
-      - "3306:3306"
     networks:
       - govpt_net
 
@@ -61,14 +59,16 @@ services:
     depends_on:
       - db
     environment:
-      MYSQL_HOST: db
-      MYSQL_PORT: 3306
+      PROJECT_NAME: ${PROJECT_NAME}
+      API_V1_PREFIX: ${API_V1_PREFIX}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
-      JWT_SECRET_KEY: "change_this_to_a_long_random_secret_key"
-      JWT_ALGORITHM: "HS256"
-      ACCESS_TOKEN_EXPIRE_MINUTES: "1440"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
     volumes:
       - ./backend/app:/app/app
     labels:
