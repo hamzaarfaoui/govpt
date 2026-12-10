@@ -53,7 +53,7 @@ def list_organizations(
     search: str | None = Query(default=None),
     _: User = Depends(
         require_permission(
-            "organizations.index", "organizations.view", "list-organizations"
+            "PERM_VIEW_MODULE_ORGANIZATIONS", "	PERM_VIEW_ANY_ORGANIZATIONS"
         )
     ),
     db: Session = Depends(get_db),
@@ -76,7 +76,7 @@ def get_organization(
     organization_id: int,
     _: User = Depends(
         require_permission(
-            "organizations.show", "organizations.view", "view-organization"
+            "PERM_VIEW_ORGANIZATIONS"
         )
     ),
     db: Session = Depends(get_db),
@@ -101,7 +101,7 @@ def create_organization(
     payload: OrganizationCreate,
     _: User = Depends(
         require_permission(
-            "organizations.create", "organizations.store", "create-organization"
+            "PERM_CREATE_ORGANIZATIONS"
         )
     ),
     db: Session = Depends(get_db),
@@ -137,7 +137,7 @@ def update_organization(
     payload: OrganizationUpdate,
     _: User = Depends(
         require_permission(
-            "organizations.update", "organizations.edit", "edit-organization"
+            "PERM_EDIT_ORGANIZATIONS"
         )
     ),
     db: Session = Depends(get_db),
@@ -186,7 +186,7 @@ def delete_organization(
     organization_id: int,
     _: User = Depends(
         require_permission(
-            "organizations.delete", "organizations.destroy", "delete-organization"
+            "PERM_DELETE_ORGANIZATIONS"
         )
     ),
     db: Session = Depends(get_db),

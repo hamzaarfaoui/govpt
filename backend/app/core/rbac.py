@@ -91,8 +91,6 @@ def get_user_permission_names(db: Session, user: User) -> set[str]:
             all_perms = db.query(Permission).all()
             return {p.name for p in all_perms} | {p.key for p in all_perms if p.key}
         for perm in role.permissions:
-            if perm.name:
-                perms.add(perm.name)
             if perm.key:
                 perms.add(perm.key)
     return perms

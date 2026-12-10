@@ -89,7 +89,7 @@ def list_locations(
     unorganized_territory: bool | None = Query(default=None),
     search: str | None = Query(default=None),
     _: User = Depends(
-        require_permission("locations.index", "locations.view", "list-locations")
+        require_permission("PERM_VIEW_MODULE_LOCATIONS", "PERM_VIEW_ANY_LOCATIONS")
     ),
     db: Session = Depends(get_db),
 ):
@@ -116,7 +116,7 @@ def list_locations(
 def get_location(
     location_id: int,
     _: User = Depends(
-        require_permission("locations.show", "locations.view", "view-location")
+        require_permission("PERM_VIEW_LOCATIONS")
     ),
     db: Session = Depends(get_db),
 ):
@@ -137,7 +137,7 @@ def get_location(
 def create_location(
     payload: LocationCreate,
     _: User = Depends(
-        require_permission("locations.create", "locations.store", "create-location")
+        require_permission("PERM_CREATE_LOCATIONS")
     ),
     db: Session = Depends(get_db),
 ):
@@ -167,7 +167,7 @@ def update_location(
     location_id: int,
     payload: LocationUpdate,
     _: User = Depends(
-        require_permission("locations.update", "locations.edit", "edit-location")
+        require_permission("PERM_EDIT_LOCATIONS")
     ),
     db: Session = Depends(get_db),
 ):
@@ -210,7 +210,7 @@ def update_location(
 def delete_location(
     location_id: int,
     _: User = Depends(
-        require_permission("locations.delete", "locations.destroy", "delete-location")
+        require_permission("PERM_DELETE_LOCATIONS")
     ),
     db: Session = Depends(get_db),
 ):

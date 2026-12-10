@@ -20,7 +20,7 @@ def _sync_role_permissions(db: Session, role: Role, permission_ids: list[int]) -
 @router.get("/permissions", response_model=list[PermissionResponse])
 def list_existing_permissions(
     scope: str | None = Query(default=None),
-    _: User = Depends(require_permission("roles.index", "roles.create", "roles.update", "permissions.index")),
+    _: User = Depends(require_permission("PERM_VIEW_MODULE_ROLES", "PERM_VIEW_ANY_ROLES")),
     db: Session = Depends(get_db),
 ):
     query = db.query(Permission)
@@ -32,7 +32,7 @@ def list_existing_permissions(
 @router.get("/roles", response_model=list[RoleResponse])
 def list_roles(
     organization_id: int | None = Query(default=None),
-    _: User = Depends(require_permission("roles.index", "roles.view", "list-roles")),
+    _: User = Depends(require_permission("PERM_VIEW_ROLES")),
     db: Session = Depends(get_db),
 ):
     query = db.query(Role).filter(Role.deleted_at.is_(None))
@@ -44,7 +44,7 @@ def list_roles(
 @router.get("/roles/{role_id}", response_model=RoleResponse)
 def get_role(
     role_id: int,
-    _: User = Depends(require_permission("roles.show", "roles.view", "view-role")),
+    _: User = Depends(require_permission("PERM_CREATE_ROLES")),
     db: Session = Depends(get_db),
 ):
     role = db.query(Role).filter(Role.id == role_id, Role.deleted_at.is_(None)).first()
@@ -56,7 +56,7 @@ def get_role(
 @router.post("/roles", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)
 def create_role(
     payload: RoleCreate,
-    _: User = Depends(require_permission("roles.create", "roles.store", "create-role")),
+    _: User = Depends(require_permission("PERM_EDIT_ROLES")),
     db: Session = Depends(get_db),
 ):
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -78,7 +78,7 @@ def create_role(
 def update_role(
     role_id: int,
     payload: RoleUpdate,
-    _: User = Depends(require_permission("roles.update", "roles.edit", "edit-role")),
+    _: User = Depends(require_permission("PERM_DELETE_ROLES")),
     db: Session = Depends(get_db),
 ):
     role = db.query(Role).filter(Role.id == role_id, Role.deleted_at.is_(None)).first()

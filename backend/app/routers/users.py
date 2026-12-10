@@ -44,7 +44,7 @@ def list_users(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=200),
     organization_id: int | None = Query(default=None),
-    _: User = Depends(require_permission("users.index", "users.view", "list-users")),
+    _: User = Depends(require_permission("PERM_VIEW_MODULE_USERS", "PERM_VIEW_ANY_USERS")),
     db: Session = Depends(get_db),
 ):
     query = db.query(User).filter(User.deleted_at.is_(None), User.is_in_trash.is_(False))
@@ -57,7 +57,7 @@ def list_users(
 @router.get("/{user_id}", response_model=UserResponse)
 def get_user(
     user_id: int,
-    _: User = Depends(require_permission("users.show", "users.view", "view-user")),
+    _: User = Depends(require_permission("PERM_VIEW_USERS")),
     db: Session = Depends(get_db),
 ):
     user = (
@@ -73,7 +73,7 @@ def get_user(
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: UserCreate,
-    _: User = Depends(require_permission("users.create", "users.store", "create-user")),
+    _: User = Depends(require_permission("PERM_CREATE_USERS")),
     db: Session = Depends(get_db),
 ):
     existing = db.query(User).filter(User.email == payload.email).first()
@@ -104,7 +104,7 @@ def create_user(
 def update_user(
     user_id: int,
     payload: UserUpdate,
-    _: User = Depends(require_permission("users.update", "users.edit", "edit-user")),
+    _: User = Depends(require_permission("PERM_EDIT_USERS")),
     db: Session = Depends(get_db),
 ):
     user = (
@@ -140,7 +140,7 @@ def update_user(
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(
     user_id: int,
-    _: User = Depends(require_permission("users.delete", "users.destroy", "delete-user")),
+    _: User = Depends(require_permission("PERM_DELETE_USERS")),
     db: Session = Depends(get_db),
 ):
     user = (
