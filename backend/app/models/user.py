@@ -1,41 +1,52 @@
-from sqlalchemy import (
-    Column,
-    BigInteger,
-    String,
-    Boolean,
-    DateTime,
-    Date,
-    ForeignKey,
+from datetime import date
+from typing import Any
+
+from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, String, Table
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base_model import BaseModel
+
+user_roles = Table(
+    "user_roles",
+    BaseModel.metadata,
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("role_id", Integer, ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True),
 )
-from app.core.database import Base
 
 
-class User(Base):
+class User(BaseModel):
+    """Modèle utilisateur héritant de BaseModel."""
+
     __tablename__ = "users"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    active = Column(Boolean, nullable=False, default=False)
-    firstname = Column(String(191), nullable=True)
-    lastname = Column(String(191), nullable=True)
-    email = Column(String(191), unique=True, nullable=False)
-    phone = Column(String(191), nullable=True)
-    locale = Column(String(191), nullable=False, default="fr")
-    email_verified_at = Column(DateTime, nullable=True)
-    password = Column(String(191), nullable=False)
-    is_staff = Column(Boolean, nullable=False, default=False)
-    profile_image = Column(String(191), nullable=True)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-    deleted_at = Column(DateTime, nullable=True)
-    is_in_trash = Column(Boolean, nullable=False, default=False)
-    reseller_id = Column(BigInteger, ForeignKey("resellers.id"), nullable=True)
-    organization_id = Column(BigInteger, ForeignKey("organizations.id"), nullable=True)
-    restrict_to_locations = Column(Boolean, nullable=False, default=False)
-    job_title = Column(String(191), nullable=True)
-    company_name = Column(String(191), nullable=True)
-    address = Column(String(191), nullable=True)
-    city = Column(String(191), nullable=True)
-    state = Column(String(191), nullable=True)
-    country = Column(String(191), nullable=True)
-    zipcode = Column(String(191), nullable=True)
-    date_of_birth = Column(Date, nullable=True)
+    firstname: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    lastname: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    password: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    locale: Mapped[str] = mapped_column(String(10), default="fr", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_staff: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    organization_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("organizations.id"), nullable=True, index=True
+    )
+    reseller_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    restrict_to_locations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    job_title: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    company_name: Mapped[str | None] = mapped_column(String(180), nullable=True)
+
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    state: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    zipcode: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    roles: Mapped[list[Any]] = relationship(
+        "Role",
+        secondary=user_roles,
+        lazy="selectin",
+    )

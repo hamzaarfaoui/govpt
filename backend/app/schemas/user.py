@@ -1,72 +1,80 @@
-from datetime import datetime, date
-from pydantic import BaseModel, EmailStr, ConfigDict
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.controllers.users_controller import UsersController
+from app.database import get_db
+from app.dependencies import get_current_user, require_permission
+from app.models.user import User
+from app.schemas.user import UserCreate, UserResponse, UserUpdate
+
+router = APIRouter(prefix="/users", tags=["Users"])
 
 
-class UserBase(BaseModel):
-    firstname: str | None = None
-    lastname: str | None = None
-    email: EmailStr
-    phone: str | None = None
-    locale: str = "fr"
-    active: bool = True
-    is_staff: bool = False
-    organization_id: int | None = None
-    reseller_id: int | None = None
-    restrict_to_locations: bool = False
-    job_title: str | None = None
-    company_name: str | None = None
-    address: str | None = None
-    city: str | None = None
-    state: str | None = None
-    country: str | None = None
-    zipcode: str | None = None
-    date_of_birth: date | None = None
+@router.get("")
+def list_users_route(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    search: str | None = None,
+    active: bool | None = None,
+    organization_id: int | None = None,
+    sort_by: str | None = None,
+    sort_desc: bool = False,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_MANAGE_USERS")),
+):
+    result = UsersController(db).list_users(
+        page=page,
+        per_page=per_page,
+        search=search,
+        active=active,
+        organization_id=organization_id,
+        sort_by=sort_by,
+        sort_desc=sort_desc,
+    )
+    return {
+        "items": [UserResponse.model_validate(item) for item in result["items"]],
+        "meta": result["meta"],
+    }
 
 
-class UserCreate(UserBase):
-    password: str
-    role_ids: list[int] = []
+@router.get("/{user_id}", response_model=UserResponse)
+def get_user_route(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_MANAGE_USERS")),
+):
+    return UsersController(db).get_or_404(user_id)
 
 
-class UserUpdate(BaseModel):
-    firstname: str | None = None
-    lastname: str | None = None
-    email: EmailStr | None = None
-    phone: str | None = None
-    locale: str | None = None
-    active: bool | None = None
-    is_staff: bool | None = None
-    password: str | None = None
-    organization_id: int | None = None
-    reseller_id: int | None = None
-    restrict_to_locations: bool | None = None
-    job_title: str | None = None
-    company_name: str | None = None
-    role_ids: list[int] | None = None
+@router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def create_user_route(
+    payload: UserCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_MANAGE_USERS")),
+):
+    return UsersController(db).create_user(payload.model_dump())
 
 
-class RoleSummary(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-    name: str
-    guard_name: str
+@router.patch("/{user_id}", response_model=UserResponse)
+def update_user_route(
+    user_id: int,
+    payload: UserUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_MANAGE_USERS")),
+):
+    return UsersController(db).update_user(user_id, payload.model_dump(exclude_unset=True))
 
 
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    active: bool
-    firstname: str | None = None
-    lastname: str | None = None
-    email: str
-    phone: str | None = None
-    locale: str
-    is_staff: bool
-    organization_id: int | None = None
-    reseller_id: int | None = None
-    restrict_to_locations: bool
-    job_title: str | None = None
-    created_at: datetime | None = None
-    updated_at: datetime | None = None
-    roles: list[RoleSummary] = []
+@router.delete("/{user_id}")
+def delete_user_route(
+    user_id: int,
+    soft: bool = True,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_permission("PERM_MANAGE_USERS")),
+):
+    return UsersController(db).delete_user(
+        user_id=user_id,
+        current_user_id=current_user.id,
+        soft=soft,
+    )
