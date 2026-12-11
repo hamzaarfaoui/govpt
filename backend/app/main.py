@@ -4,7 +4,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import engine
-from app.routers import auth, users, roles, organizations, locations, auctions, properties
+from app.routers import auth, users, roles, organizations, locations, auctions, properties, contacts
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -36,3 +36,4 @@ app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(locations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auctions.router, prefix=settings.API_V1_PREFIX)
 app.include_router(properties.router, prefix=settings.API_V1_PREFIX)
+app.include_router(contacts.router, prefix=settings.API_V1_PREFIX)

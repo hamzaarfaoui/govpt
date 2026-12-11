@@ -1,16 +1,12 @@
 from datetime import datetime, timezone
 from typing import Any, Generic, TypeVar
 
-from sqlalchemy.orm import Query, Session
+from sqlalchemy.orm import DeclarativeBase, Query, Session
 
-from app.models.base_model import BaseModel
-
-ModelType = TypeVar("ModelType", bound=BaseModel)
+ModelType = TypeVar("ModelType", bound=DeclarativeBase)
 
 
 class BaseRepository(Generic[ModelType]):
-    """Repository générique encapsulant les interactions SQLAlchemy."""
-
     model: type[ModelType]
     soft_delete_enabled: bool = True
     default_order_by: str = "id"
@@ -34,7 +30,6 @@ class BaseRepository(Generic[ModelType]):
     ) -> Query:
         if not filters:
             return query
-
         for field_name, value in filters.items():
             if value is None or not hasattr(self.model, field_name):
                 continue
@@ -62,7 +57,7 @@ class BaseRepository(Generic[ModelType]):
     def get_by_id(self, item_id: Any, include_deleted: bool = False) -> ModelType | None:
         return (
             self.get_base_query(include_deleted=include_deleted)
-            .filter(self.model.id == item_id)
+            .filter(getattr(self.model, "id") == item_id)
             .first()
         )
 
@@ -118,7 +113,6 @@ class BaseRepository(Generic[ModelType]):
         else:
             self.db.delete(db_obj)
             self.db.flush()
-
         if commit:
             self.db.commit()
 

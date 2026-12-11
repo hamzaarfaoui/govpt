@@ -1,18 +1,15 @@
 from typing import Any, Generic, TypeVar
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import DeclarativeBase, Session
 
-from app.models.base_model import BaseModel
 from app.repositories.base_repository import BaseRepository
 
-ModelType = TypeVar("ModelType", bound=BaseModel)
+ModelType = TypeVar("ModelType", bound=DeclarativeBase)
 RepoType = TypeVar("RepoType", bound=BaseRepository[Any])
 
 
 class BaseController(Generic[ModelType, RepoType]):
-    """Contrôleur générique léger orchestrant la logique métier via un Repository."""
-
     repository_class: type[RepoType]
 
     def __init__(self, db: Session, repository: RepoType | None = None):

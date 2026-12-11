@@ -1,26 +1,29 @@
+from datetime import datetime
+
 from sqlalchemy import (
-    Column,
     BigInteger,
-    String,
-    Text,
     Boolean,
     DateTime,
     ForeignKey,
     PrimaryKeyConstraint,
+    String,
+    Text,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.core.database import Base
+from app.models.base_model import BaseModel, utc_now_naive
 
 
 class RoleHasPermission(Base):
     __tablename__ = "role_has_permissions"
     __table_args__ = (PrimaryKeyConstraint("permission_id", "role_id"),)
 
-    permission_id = Column(
-        BigInteger, ForeignKey("permissions.id", ondelete="CASCADE"), nullable=False
+    permission_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True
     )
-    role_id = Column(
-        BigInteger, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False
+    role_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True
     )
 
 
@@ -28,48 +31,54 @@ class ModelHasRole(Base):
     __tablename__ = "model_has_roles"
     __table_args__ = (PrimaryKeyConstraint("role_id", "model_id", "model_type"),)
 
-    role_id = Column(
-        BigInteger, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False
+    role_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True
     )
-    model_type = Column(String(191), nullable=False)
-    model_id = Column(BigInteger, nullable=False)
+    model_type: Mapped[str] = mapped_column(String(191), primary_key=True)
+    model_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
 
 
 class Permission(Base):
     __tablename__ = "permissions"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    name = Column(String(191), nullable=False)
-    key = Column(String(191), nullable=False)
-    scope = Column(String(191), nullable=False)
-    guard_name = Column(String(191), nullable=False)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(191), nullable=False)
+    key: Mapped[str] = mapped_column(String(191), nullable=False)
+    scope: Mapped[str] = mapped_column(String(191), nullable=False)
+    guard_name: Mapped[str] = mapped_column(String(191), nullable=False)
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime, default=utc_now_naive, nullable=True
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime, default=utc_now_naive, onupdate=utc_now_naive, nullable=True
+    )
 
-    roles = relationship(
+    roles: Mapped[list["Role"]] = relationship(
         "Role",
         secondary="role_has_permissions",
         back_populates="permissions",
+        lazy="selectin",
     )
 
 
-class Role(Base):
+class Role(BaseModel):
     __tablename__ = "roles"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    name = Column(String(191), nullable=False)
-    guard_name = Column(String(191), nullable=False)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-    deleted_at = Column(DateTime, nullable=True)
-    reseller_id = Column(BigInteger, ForeignKey("resellers.id"), nullable=True)
-    organization_id = Column(BigInteger, ForeignKey("organizations.id"), nullable=True)
-    excerpt = Column(String(191), nullable=True)
-    permissions_list = Column(Text, nullable=True)
-    system = Column(Boolean, nullable=False, default=False)
+    name: Mapped[str] = mapped_column(String(191), nullable=False)
+    guard_name: Mapped[str] = mapped_column(String(191), nullable=False)
+    reseller_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("resellers.id"), nullable=True
+    )
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=True
+    )
+    excerpt: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    permissions_list: Mapped[str | None] = mapped_column(Text, nullable=True)
+    system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    permissions = relationship(
+    permissions: Mapped[list[Permission]] = relationship(
         "Permission",
         secondary="role_has_permissions",
         back_populates="roles",
+        lazy="selectin",
     )

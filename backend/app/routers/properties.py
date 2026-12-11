@@ -1,314 +1,136 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import text
+import json
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.controllers.properties_controller import PropertiesController
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.user import User
-from app.models.organization import Organization
-from app.models.location import Location
-from app.models.auction import Auction
-from app.models.property import Property
-from app.schemas.property import (
-    PropertyCreate,
-    PropertyUpdate,
-    PropertyResponse,
-    LocationSummary,
-)
+from app.schemas.property import PropertyCreate, PropertyResponse, PropertyUpdate
+from app.schemas.property_import import PropertyImportResponse
 
 router = APIRouter(prefix="/properties", tags=["Properties"])
 
-PROPERTY_MODEL_TYPE = "App\\Models\\Property"
 
-
-def _sync_property_locations(db: Session, property_id: int, location_ids: list[int]) -> None:
-    db.execute(
-        text(
-            "DELETE FROM model_allowed_locations "
-            "WHERE model_type = :mtype AND model_id = :mid"
-        ),
-        {"mtype": PROPERTY_MODEL_TYPE, "mid": property_id},
-    )
-
-    if location_ids:
-        unique_ids = list(dict.fromkeys(location_ids))
-        valid_locs = (
-            db.query(Location)
-            .filter(Location.id.in_(unique_ids), Location.deleted_at.is_(None))
-            .all()
-        )
-        valid_map = {loc.id: loc for loc in valid_locs}
-        missing = [lid for lid in unique_ids if lid not in valid_map]
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Locations introuvables : {missing}",
-            )
-
-        for lid in unique_ids:
-            db.execute(
-                text(
-                    "INSERT INTO model_allowed_locations (model_type, model_id, location_id) "
-                    "VALUES (:mtype, :mid, :lid)"
-                ),
-                {"mtype": PROPERTY_MODEL_TYPE, "mid": property_id, "lid": lid},
-            )
-
-
-def _get_property_locations(db: Session, property_id: int) -> list[LocationSummary]:
-    rows = db.execute(
-        text(
-            "SELECT location_id FROM model_allowed_locations "
-            "WHERE model_type = :mtype AND model_id = :mid"
-        ),
-        {"mtype": PROPERTY_MODEL_TYPE, "mid": property_id},
-    ).fetchall()
-    loc_ids = [r[0] for r in rows]
-    if not loc_ids:
-        return []
-    locs = (
-        db.query(Location)
-        .filter(Location.id.in_(loc_ids), Location.deleted_at.is_(None))
-        .all()
-    )
-    by_id = {loc.id: loc for loc in locs}
-    return [
-        LocationSummary.model_validate(by_id[lid])
-        for lid in loc_ids
-        if lid in by_id
-    ]
-
-
-def _to_property_response(db: Session, prop: Property) -> PropertyResponse:
-    data = PropertyResponse.model_validate(prop)
-    data.locations = _get_property_locations(db, prop.id)
-    return data
-
-
-def _validate_references(
-    db: Session,
-    organization_id: int,
+@router.get("")
+def list_properties_route(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    search: str | None = None,
+    organization_id: int | None = None,
     auction_id: int | None = None,
-) -> None:
-    org = (
-        db.query(Organization)
-        .filter(Organization.id == organization_id, Organization.deleted_at.is_(None))
-        .first()
-    )
-    if not org:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Organisation {organization_id} introuvable",
-        )
-
-    if auction_id is not None:
-        auction = (
-            db.query(Auction)
-            .filter(Auction.id == auction_id, Auction.deleted_at.is_(None))
-            .first()
-        )
-        if not auction:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Auction {auction_id} introuvable",
-            )
-
-
-@router.get("", response_model=list[PropertyResponse])
-def list_properties(
-    skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
-    auction_id: int | None = Query(default=None),
-    organization_id: int | None = Query(default=None),
-    location_id: int | None = Query(default=None),
-    property_type: str | None = Query(default=None),
+    location_id: int | None = None,
+    customer_id: int | None = None,
     status_filter: str | None = Query(default=None, alias="status"),
-    is_published: bool | None = Query(default=None),
-    search: str | None = Query(default=None),
-    _: User = Depends(
-        require_permission(
-            "PERM_VIEW_MODULE_PROPERTIES",
-            "PERM_VIEW_ANY_PROPERTIES",
-            "PERM_VIEW_PROPERTIES",
-        )
-    ),
+    property_type: str | None = None,
+    is_featured: bool | None = None,
+    is_sold: bool | None = None,
+    sort_by: str | None = None,
+    sort_desc: bool = False,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_VIEW_MODULE_PROPERTIES")),
 ):
-    query = db.query(Property).filter(Property.deleted_at.is_(None))
-
-    if auction_id is not None:
-        query = query.filter(Property.auction_id == auction_id)
-    if organization_id is not None:
-        query = query.filter(Property.organization_id == organization_id)
-    if location_id is not None:
-        allowed_rows = db.execute(
-            text(
-                "SELECT model_id FROM model_allowed_locations "
-                "WHERE model_type = :mtype AND location_id = :lid"
-            ),
-            {"mtype": PROPERTY_MODEL_TYPE, "lid": location_id},
-        ).fetchall()
-        allowed_ids = [r[0] for r in allowed_rows]
-        if not allowed_ids:
-            return []
-        query = query.filter(Property.id.in_(allowed_ids))
-    if property_type:
-        query = query.filter(Property.property_type == property_type)
-    if status_filter:
-        query = query.filter(Property.status == status_filter)
-    if is_published is not None:
-        query = query.filter(Property.is_published == is_published)
-    if search:
-        pattern = f"%{search.strip()}%"
-        query = query.filter(
-            Property.name.ilike(pattern)
-            | Property.slug.ilike(pattern)
-            | Property.reference.ilike(pattern)
-            | Property.city.ilike(pattern)
-        )
-
-    items = query.offset(skip).limit(limit).all()
-    return [_to_property_response(db, item) for item in items]
+    result = PropertiesController(db).list_properties(
+        current_user=current_user,
+        page=page,
+        per_page=per_page,
+        search=search,
+        organization_id=organization_id,
+        auction_id=auction_id,
+        location_id=location_id,
+        customer_id=customer_id,
+        status_filter=status_filter,
+        property_type=property_type,
+        is_featured=is_featured,
+        is_sold=is_sold,
+        sort_by=sort_by,
+        sort_desc=sort_desc,
+    )
+    return {
+        "items": [PropertyResponse.model_validate(item) for item in result["items"]],
+        "meta": result["meta"],
+    }
 
 
 @router.get("/{property_id}", response_model=PropertyResponse)
-def get_property(
+def get_property_route(
     property_id: int,
-    _: User = Depends(
-        require_permission(
-            "PERM_VIEW_MODULE_PROPERTIES",
-            "PERM_VIEW_ANY_PROPERTIES",
-            "PERM_VIEW_PROPERTIES",
-        )
-    ),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_VIEW_PROPERTIES")),
 ):
-    prop = (
-        db.query(Property)
-        .filter(Property.id == property_id, Property.deleted_at.is_(None))
-        .first()
-    )
-    if not prop:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Propriété (property) introuvable",
-        )
-    return _to_property_response(db, prop)
+    return PropertiesController(db).get_property_for_user(property_id, current_user)
 
 
 @router.post("", response_model=PropertyResponse, status_code=status.HTTP_201_CREATED)
-def create_property(
+def create_property_route(
     payload: PropertyCreate,
-    _: User = Depends(require_permission("PERM_CREATE_PROPERTIES")),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_CREATE_PROPERTIES")),
 ):
-    _validate_references(db, payload.organization_id, payload.auction_id)
-
-    if payload.slug:
-        existing_slug = (
-            db.query(Property).filter(Property.slug == payload.slug).first()
-        )
-        if existing_slug:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ce slug est déjà utilisé",
-            )
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    prop_data = payload.model_dump(exclude={"location_ids"})
-    prop = Property(
-        **prop_data,
-        created_at=now,
-        updated_at=now,
-    )
-    db.add(prop)
-    db.flush()
-
-    if payload.location_ids:
-        _sync_property_locations(db, prop.id, payload.location_ids)
-
-    db.commit()
-    db.refresh(prop)
-    return _to_property_response(db, prop)
+    return PropertiesController(db).create_property(payload.model_dump(), current_user)
 
 
-@router.put("/{property_id}", response_model=PropertyResponse)
 @router.patch("/{property_id}", response_model=PropertyResponse)
-def update_property(
+def update_property_route(
     property_id: int,
     payload: PropertyUpdate,
-    _: User = Depends(require_permission("PERM_EDIT_PROPERTIES")),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_EDIT_PROPERTIES")),
 ):
-    prop = (
-        db.query(Property)
-        .filter(Property.id == property_id, Property.deleted_at.is_(None))
-        .first()
+    return PropertiesController(db).update_property(
+        property_id, payload.model_dump(exclude_unset=True), current_user
     )
-    if not prop:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Propriété (property) introuvable",
-        )
 
-    updates = payload.model_dump(exclude_unset=True, exclude={"location_ids"})
 
-    target_org_id = updates.get("organization_id", prop.organization_id)
-    target_auction_id = updates.get("auction_id", prop.auction_id)
-    _validate_references(db, target_org_id, target_auction_id)
+@router.delete("/{property_id}")
+def delete_property_route(
+    property_id: int,
+    soft: bool = True,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_DELETE_PROPERTIES")),
+):
+    return PropertiesController(db).delete_property(
+        property_id=property_id, current_user=current_user, soft=soft
+    )
 
-    if "slug" in updates and updates["slug"] and updates["slug"] != prop.slug:
-        conflict = (
-            db.query(Property)
-            .filter(Property.slug == updates["slug"], Property.id != property_id)
-            .first()
-        )
-        if conflict:
+@router.post("/import", response_model=PropertyImportResponse, status_code=status.HTTP_200_OK)
+async def import_properties_route(
+    file: UploadFile = File(...),
+    auction_id: int = Form(...),
+    organization_id: int | None = Form(default=None),
+    delimiter: str = Form(default=","),
+    column_mapping: str | None = Form(default=None),
+    use_default_address: bool = Form(default=False),
+    dry_run: bool = Form(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_SYNC_PROPERTIES")),
+):
+    parsed_mapping: dict[str, str] | None = None
+    if column_mapping:
+        try:
+            loaded = json.loads(column_mapping)
+            if not isinstance(loaded, dict):
+                raise ValueError("column_mapping doit être un objet JSON")
+            parsed_mapping = {str(k): str(v) for k, v in loaded.items()}
+        except Exception as exc:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ce slug est déjà utilisé",
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"column_mapping invalide : {exc}",
             )
 
-    effective_start = updates.get("start_at", prop.start_at)
-    effective_end = updates.get("end_at", prop.end_at)
-    if effective_start is not None and effective_end is not None and not (effective_start < effective_end):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="start_at doit être strictement inférieur à end_at",
-        )
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Fichier vide")
 
-    for field, value in updates.items():
-        setattr(prop, field, value)
-
-    if payload.location_ids is not None:
-        _sync_property_locations(db, prop.id, payload.location_ids)
-
-    prop.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.commit()
-    db.refresh(prop)
-    return _to_property_response(db, prop)
-
-
-@router.delete("/{property_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_property(
-    property_id: int,
-    _: User = Depends(require_permission("PERM_DELETE_PROPERTIES")),
-    db: Session = Depends(get_db),
-):
-    prop = (
-        db.query(Property)
-        .filter(Property.id == property_id, Property.deleted_at.is_(None))
-        .first()
+    return PropertiesController(db).import_properties(
+        content=content,
+        current_user=current_user,
+        auction_id=auction_id,
+        organization_id=organization_id,
+        delimiter=delimiter,
+        column_mapping=parsed_mapping,
+        use_default_address=use_default_address,
+        dry_run=dry_run,
     )
-    if not prop:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Propriété (property) introuvable",
-        )
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    prop.deleted_at = now
-    prop.updated_at = now
-    db.commit()
-    return None

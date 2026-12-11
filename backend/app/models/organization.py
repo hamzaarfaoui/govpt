@@ -1,46 +1,51 @@
-from sqlalchemy import (
-    Column,
-    BigInteger,
-    String,
-    Boolean,
-    DateTime,
-    JSON,
-    ForeignKey,
-)
-from app.core.database import Base
+from typing import Any
+
+from sqlalchemy import BigInteger, Boolean, ForeignKey, JSON, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base_model import BaseModel
 
 
-class Organization(Base):
+class Organization(BaseModel):
+    """Modèle `organizations` aligné sur le dump MySQL et héritant de `BaseModel`."""
+
     __tablename__ = "organizations"
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    name = Column(String(191), nullable=False)
-    slug = Column(String(191), unique=True, nullable=True)
-    excerpt = Column(String(191), nullable=True)
-    email = Column(String(191), nullable=False)
-    address = Column(String(191), nullable=False)
-    phone = Column(String(191), nullable=False)
-    logo = Column(String(191), nullable=True)
-    signature = Column(String(191), nullable=True)
-    billing_entity_type = Column(String(255), nullable=False, default="COMPANY")
-    billing_company_name = Column(String(191), nullable=True)
-    billing_firstname = Column(String(255), nullable=True)
-    billing_lastname = Column(String(255), nullable=True)
-    billing_country = Column(String(255), nullable=True)
-    billing_state = Column(String(255), nullable=True)
-    billing_city = Column(String(255), nullable=True)
-    billing_zipcode = Column(String(255), nullable=True)
-    billing_address = Column(String(255), nullable=True)
-    billing_email = Column(String(255), nullable=True)
-    owner_id = Column(BigInteger, ForeignKey("users.id"), nullable=True)
-    reseller_id = Column(BigInteger, ForeignKey("resellers.id"), nullable=False)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-    deleted_at = Column(DateTime, nullable=True)
-    phone_extension = Column(String(255), nullable=True)
-    other_phones = Column(JSON, nullable=True)
-    website = Column(String(191), nullable=True)
-    phone_type = Column(String(255), nullable=True)
-    is_recto = Column(Boolean, nullable=False, default=False)
-    taxes = Column(JSON, nullable=True)
-    logo_png = Column(String(191), nullable=True)
+    name: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
+    slug: Mapped[str | None] = mapped_column(String(191), unique=True, nullable=True)
+    excerpt: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    email: Mapped[str] = mapped_column(String(191), nullable=False)
+    address: Mapped[str] = mapped_column(String(191), nullable=False)
+    phone: Mapped[str] = mapped_column(String(191), nullable=False)
+    logo: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    logo_png: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    signature: Mapped[str | None] = mapped_column(String(191), nullable=True)
+
+    billing_entity_type: Mapped[str] = mapped_column(
+        String(255), nullable=False, default="COMPANY"
+    )
+    billing_company_name: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    billing_firstname: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_lastname: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_country: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_state: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_city: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_zipcode: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    billing_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    owner_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id"), nullable=True, index=True
+    )
+    reseller_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("resellers.id"), nullable=False, index=True
+    )
+
+    phone_extension: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    other_phones: Mapped[list[Any] | dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    website: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    phone_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_recto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    taxes: Mapped[list[Any] | dict[str, Any] | None] = mapped_column(JSON, nullable=True)

@@ -1,49 +1,53 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
-from pydantic import BaseModel, ConfigDict, model_validator
 
-
-class LocationSummary(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-    name: str
-    location_code: str | None = None
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PropertyBase(BaseModel):
-    auction_id: int | None = None
     organization_id: int
-    name: str
-    slug: str | None = None
-    reference: str | None = None
+    auction_id: int | None = None
+    location_id: int | None = None
+    customer_id: int | None = None
+    winner_id: int | None = None
+
+    name: str = Field(..., min_length=1, max_length=191)
+    slug: str | None = Field(default=None, max_length=191)
+    reference: str | None = Field(default=None, max_length=191)
+    property_type: str | None = Field(default=None, max_length=191)
+    status: str = Field(default="DRAFT", max_length=191)
+
     excerpt: str | None = None
     description: str | None = None
-    property_type: str | None = None
-    status: str | None = None
-    starting_price: Decimal | None = None
-    reserve_price: Decimal | None = None
-    current_price: Decimal | None = None
-    bid_increment: Decimal | None = None
+
     start_at: datetime | None = None
     end_at: datetime | None = None
-    country: str | None = None
-    state: str | None = None
-    city: str | None = None
-    zipcode: str | None = None
-    address: str | None = None
+    pre_opening_at: datetime | None = None
+
+    initial_price: Decimal | None = None
+    starting_amount: Decimal | None = None
+    current_amount: Decimal | None = None
+    reserve_price: Decimal | None = None
+    sold_price: Decimal | None = None
+    deposit_amount: Decimal | None = None
+    buy_now_price: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+    is_featured: bool = False
+    is_sold: bool = False
+    sold_at: datetime | None = None
+
+    country: str | None = Field(default=None, max_length=255)
+    state: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=255)
+    zipcode: str | None = Field(default=None, max_length=255)
+    address: str | None = Field(default=None, max_length=255)
     lat: Decimal | None = None
     long: Decimal | None = None
-    metadata_json: Any = None
-    is_published: bool = False
-    order_index: int | None = 0
-    location_ids: list[int] = []
 
-    @model_validator(mode="after")
-    def check_dates(self):
-        if self.start_at is not None and self.end_at is not None and not (self.start_at < self.end_at):
-            raise ValueError("start_at doit être strictement inférieur à end_at")
-        return self
+    specifications: list[Any] | dict[str, Any] | None = None
+    photos: list[Any] | dict[str, Any] | None = None
 
 
 class PropertyCreate(PropertyBase):
@@ -51,53 +55,86 @@ class PropertyCreate(PropertyBase):
 
 
 class PropertyUpdate(BaseModel):
-    auction_id: int | None = None
     organization_id: int | None = None
-    name: str | None = None
-    slug: str | None = None
-    reference: str | None = None
+    auction_id: int | None = None
+    location_id: int | None = None
+    customer_id: int | None = None
+    winner_id: int | None = None
+
+    name: str | None = Field(default=None, min_length=1, max_length=191)
+    slug: str | None = Field(default=None, max_length=191)
+    reference: str | None = Field(default=None, max_length=191)
+    property_type: str | None = Field(default=None, max_length=191)
+    status: str | None = Field(default=None, max_length=191)
+
     excerpt: str | None = None
     description: str | None = None
-    property_type: str | None = None
-    status: str | None = None
-    starting_price: Decimal | None = None
-    reserve_price: Decimal | None = None
-    current_price: Decimal | None = None
-    bid_increment: Decimal | None = None
+
     start_at: datetime | None = None
     end_at: datetime | None = None
-    country: str | None = None
-    state: str | None = None
-    city: str | None = None
-    zipcode: str | None = None
-    address: str | None = None
+    pre_opening_at: datetime | None = None
+
+    initial_price: Decimal | None = None
+    starting_amount: Decimal | None = None
+    current_amount: Decimal | None = None
+    reserve_price: Decimal | None = None
+    sold_price: Decimal | None = None
+    deposit_amount: Decimal | None = None
+    buy_now_price: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+    is_featured: bool | None = None
+    is_sold: bool | None = None
+    sold_at: datetime | None = None
+
+    country: str | None = Field(default=None, max_length=255)
+    state: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=255)
+    zipcode: str | None = Field(default=None, max_length=255)
+    address: str | None = Field(default=None, max_length=255)
     lat: Decimal | None = None
     long: Decimal | None = None
-    metadata_json: Any = None
-    is_published: bool | None = None
-    order_index: int | None = None
-    location_ids: list[int] | None = None
+
+    specifications: list[Any] | dict[str, Any] | None = None
+    photos: list[Any] | dict[str, Any] | None = None
 
 
 class PropertyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    auction_id: int | None = None
     organization_id: int
+    auction_id: int | None = None
+    location_id: int | None = None
+    customer_id: int | None = None
+    winner_id: int | None = None
+
     name: str
     slug: str | None = None
     reference: str | None = None
+    property_type: str | None = None
+    status: str
+
     excerpt: str | None = None
     description: str | None = None
-    property_type: str | None = None
-    status: str | None = None
-    starting_price: Decimal | None = None
-    reserve_price: Decimal | None = None
-    current_price: Decimal | None = None
-    bid_increment: Decimal | None = None
+
     start_at: datetime | None = None
     end_at: datetime | None = None
+    pre_opening_at: datetime | None = None
+
+    initial_price: Decimal | None = None
+    starting_amount: Decimal | None = None
+    current_amount: Decimal | None = None
+    reserve_price: Decimal | None = None
+    sold_price: Decimal | None = None
+    deposit_amount: Decimal | None = None
+    buy_now_price: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+    is_featured: bool
+    is_sold: bool
+    sold_at: datetime | None = None
+
     country: str | None = None
     state: str | None = None
     city: str | None = None
@@ -105,9 +142,9 @@ class PropertyResponse(BaseModel):
     address: str | None = None
     lat: Decimal | None = None
     long: Decimal | None = None
-    metadata_json: Any = None
-    is_published: bool
-    order_index: int | None = None
+
+    specifications: list[Any] | dict[str, Any] | None = None
+    photos: list[Any] | dict[str, Any] | None = None
+
     created_at: datetime | None = None
     updated_at: datetime | None = None
-    locations: list[LocationSummary] = []

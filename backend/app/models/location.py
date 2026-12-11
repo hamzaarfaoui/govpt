@@ -1,26 +1,36 @@
-from sqlalchemy import (
-    Column,
-    BigInteger,
-    String,
-    Text,
-    Boolean,
-    DateTime,
-    ForeignKey,
-)
-from app.core.database import Base
+from sqlalchemy import BigInteger, Boolean, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base_model import BaseModel
 
 
-class Location(Base):
+class Location(BaseModel):
+    """Modèle `locations` aligné sur le dump MySQL et héritant de `BaseModel`."""
+
     __tablename__ = "locations"
+    __table_args__ = (
+        UniqueConstraint(
+            "organization_id", "name", name="locations_organization_id_name_unique"
+        ),
+        UniqueConstraint(
+            "organization_id",
+            "location_code",
+            name="locations_organization_id_location_code_unique",
+        ),
+    )
 
-    id = Column(BigInteger, primary_key=True, autoincrement=True)
-    name = Column(String(255), nullable=False)
-    excerpt = Column(Text, nullable=True)
-    organization_id = Column(BigInteger, ForeignKey("organizations.id"), nullable=False)
-    created_at = Column(DateTime, nullable=True)
-    updated_at = Column(DateTime, nullable=True)
-    deleted_at = Column(DateTime, nullable=True)
-    manager_id = Column(BigInteger, ForeignKey("users.id"), nullable=True)
-    is_municipal = Column(Boolean, nullable=True, default=False)
-    location_code = Column(String(191), nullable=True)
-    unorganized_territory = Column(Boolean, nullable=True, default=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    organization_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
+    )
+    manager_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id"), nullable=True, index=True
+    )
+    is_municipal: Mapped[bool | None] = mapped_column(
+        Boolean, nullable=True, default=False
+    )
+    location_code: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    unorganized_territory: Mapped[bool | None] = mapped_column(
+        Boolean, nullable=True, default=False
+    )

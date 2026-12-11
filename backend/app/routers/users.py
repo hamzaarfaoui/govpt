@@ -1,160 +1,99 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.controllers.users_controller import UsersController
 from app.core.database import get_db
-from app.core.security import hash_password
-from app.core.rbac import require_permission, get_user_roles
+from app.core.rbac import (
+    get_current_user,
+    get_user_permission_names,
+    get_user_roles,
+    require_permission,
+)
 from app.models.user import User
-from app.models.rbac import ModelHasRole, Role
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, RoleSummary
+from app.schemas.user import RoleSummary, UserCreate, UserResponse, UserUpdate
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
-def _sync_user_roles(db: Session, user_id: int, role_ids: list[int]) -> None:
-    db.query(ModelHasRole).filter(
-        ModelHasRole.model_id == user_id,
-        ModelHasRole.model_type == "App\\Models\\User",
-    ).delete(synchronize_session=False)
-
-    if role_ids:
-        valid_roles = (
-            db.query(Role).filter(Role.id.in_(role_ids), Role.deleted_at.is_(None)).all()
-        )
-        for r in valid_roles:
-            db.add(
-                ModelHasRole(
-                    role_id=r.id,
-                    model_type="App\\Models\\User",
-                    model_id=user_id,
-                )
-            )
-
-
-def _to_user_response(db: Session, user: User) -> UserResponse:
+def _serialize_user(db: Session, user: User) -> UserResponse:
     roles = get_user_roles(db, user.id)
-    data = UserResponse.model_validate(user)
-    data.roles = [RoleSummary.model_validate(r) for r in roles]
-    return data
+    perms = sorted(get_user_permission_names(db, user))
+    data = UserResponse.model_validate(user).model_dump()
+    data["roles"] = [RoleSummary.model_validate(r).model_dump() for r in roles]
+    data["permissions"] = perms
+    return UserResponse(**data)
 
 
-@router.get("", response_model=list[UserResponse])
-def list_users(
-    skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
-    organization_id: int | None = Query(default=None),
-    _: User = Depends(require_permission("PERM_VIEW_MODULE_USERS", "PERM_VIEW_ANY_USERS")),
+@router.get("")
+def list_users_route(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    search: str | None = None,
+    active: bool | None = None,
+    organization_id: int | None = None,
+    reseller_id: int | None = None,
+    sort_by: str | None = None,
+    sort_desc: bool = False,
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_VIEW_MODULE_USERS")),
 ):
-    query = db.query(User).filter(User.deleted_at.is_(None), User.is_in_trash.is_(False))
-    if organization_id is not None:
-        query = query.filter(User.organization_id == organization_id)
-    users = query.offset(skip).limit(limit).all()
-    return [_to_user_response(db, u) for u in users]
+    result = UsersController(db).list_users(
+        page=page,
+        per_page=per_page,
+        search=search,
+        active=active,
+        organization_id=organization_id,
+        reseller_id=reseller_id,
+        sort_by=sort_by,
+        sort_desc=sort_desc,
+    )
+    return {
+        "items": [_serialize_user(db, item) for item in result["items"]],
+        "meta": result["meta"],
+    }
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-def get_user(
+def get_user_route(
     user_id: int,
-    _: User = Depends(require_permission("PERM_VIEW_USERS")),
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_VIEW_USERS")),
 ):
-    user = (
-        db.query(User)
-        .filter(User.id == user_id, User.deleted_at.is_(None), User.is_in_trash.is_(False))
-        .first()
-    )
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-    return _to_user_response(db, user)
+    user = UsersController(db).get_or_404(user_id)
+    return _serialize_user(db, user)
 
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-def create_user(
+def create_user_route(
     payload: UserCreate,
-    _: User = Depends(require_permission("PERM_CREATE_USERS")),
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_CREATE_USERS")),
 ):
-    existing = db.query(User).filter(User.email == payload.email).first()
-    if existing:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cet email est déjà utilisé")
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    user_data = payload.model_dump(exclude={"password", "role_ids"})
-    user = User(
-        **user_data,
-        password=hash_password(payload.password),
-        created_at=now,
-        updated_at=now,
-    )
-    db.add(user)
-    db.flush()
-
-    if payload.role_ids:
-        _sync_user_roles(db, user.id, payload.role_ids)
-
-    db.commit()
-    db.refresh(user)
-    return _to_user_response(db, user)
+    user = UsersController(db).create_user(payload.model_dump())
+    return _serialize_user(db, user)
 
 
-@router.put("/{user_id}", response_model=UserResponse)
 @router.patch("/{user_id}", response_model=UserResponse)
-def update_user(
+def update_user_route(
     user_id: int,
     payload: UserUpdate,
+    db: Session = Depends(get_db),
     _: User = Depends(require_permission("PERM_EDIT_USERS")),
-    db: Session = Depends(get_db),
 ):
-    user = (
-        db.query(User)
-        .filter(User.id == user_id, User.deleted_at.is_(None), User.is_in_trash.is_(False))
-        .first()
-    )
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-
-    updates = payload.model_dump(exclude_unset=True, exclude={"password", "role_ids"})
-    if "email" in updates and updates["email"] != user.email:
-        conflict = db.query(User).filter(User.email == updates["email"], User.id != user_id).first()
-        if conflict:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Cet email est déjà utilisé")
-
-    for field, value in updates.items():
-        setattr(user, field, value)
-
-    if payload.password:
-        user.password = hash_password(payload.password)
-
-    user.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-
-    if payload.role_ids is not None:
-        _sync_user_roles(db, user.id, payload.role_ids)
-
-    db.commit()
-    db.refresh(user)
-    return _to_user_response(db, user)
+    user = UsersController(db).update_user(user_id, payload.model_dump(exclude_unset=True))
+    return _serialize_user(db, user)
 
 
-@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(
+@router.delete("/{user_id}")
+def delete_user_route(
     user_id: int,
-    _: User = Depends(require_permission("PERM_DELETE_USERS")),
+    soft: bool = True,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: User = Depends(require_permission("PERM_DELETE_USERS")),
 ):
-    user = (
-        db.query(User)
-        .filter(User.id == user_id, User.deleted_at.is_(None))
-        .first()
+    return UsersController(db).delete_user(
+        user_id=user_id,
+        current_user_id=current_user.id,
+        soft=soft,
     )
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Utilisateur introuvable")
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    user.deleted_at = now
-    user.is_in_trash = True
-    user.active = False
-    user.updated_at = now
-    db.commit()
-    return None

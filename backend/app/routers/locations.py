@@ -1,232 +1,84 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.controllers.locations_controller import LocationsController
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.user import User
-from app.models.organization import Organization
-from app.models.location import Location
-from app.schemas.location import (
-    LocationCreate,
-    LocationUpdate,
-    LocationResponse,
-)
+from app.schemas.location import LocationCreate, LocationResponse, LocationUpdate
 
 router = APIRouter(prefix="/locations", tags=["Locations"])
 
 
-def _validate_references_and_uniques(
-    db: Session,
-    organization_id: int,
-    name: str,
-    location_code: str | None,
-    manager_id: int | None,
-    exclude_location_id: int | None = None,
-) -> None:
-    org = (
-        db.query(Organization)
-        .filter(Organization.id == organization_id, Organization.deleted_at.is_(None))
-        .first()
-    )
-    if not org:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Organisation {organization_id} introuvable",
-        )
-
-    if manager_id is not None:
-        manager = (
-            db.query(User)
-            .filter(
-                User.id == manager_id,
-                User.deleted_at.is_(None),
-                User.is_in_trash.is_(False),
-            )
-            .first()
-        )
-        if not manager:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Manager (user) {manager_id} introuvable",
-            )
-
-    name_query = db.query(Location).filter(
-        Location.organization_id == organization_id,
-        Location.name == name,
-        Location.deleted_at.is_(None),
-    )
-    if exclude_location_id is not None:
-        name_query = name_query.filter(Location.id != exclude_location_id)
-    if name_query.first():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Ce nom de location existe déjà pour cette organisation",
-        )
-
-    if location_code:
-        code_query = db.query(Location).filter(
-            Location.organization_id == organization_id,
-            Location.location_code == location_code,
-            Location.deleted_at.is_(None),
-        )
-        if exclude_location_id is not None:
-            code_query = code_query.filter(Location.id != exclude_location_id)
-        if code_query.first():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ce code de location existe déjà pour cette organisation",
-            )
-
-
-@router.get("", response_model=list[LocationResponse])
-def list_locations(
-    skip: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=200),
-    organization_id: int | None = Query(default=None),
-    manager_id: int | None = Query(default=None),
-    is_municipal: bool | None = Query(default=None),
-    unorganized_territory: bool | None = Query(default=None),
-    search: str | None = Query(default=None),
-    _: User = Depends(
-        require_permission("PERM_VIEW_MODULE_LOCATIONS", "PERM_VIEW_ANY_LOCATIONS")
-    ),
+@router.get("")
+def list_locations_route(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    search: str | None = None,
+    organization_id: int | None = None,
+    manager_id: int | None = None,
+    is_municipal: bool | None = None,
+    unorganized_territory: bool | None = None,
+    sort_by: str | None = None,
+    sort_desc: bool = False,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_VIEW_MODULE_LOCATIONS")),
 ):
-    query = db.query(Location).filter(Location.deleted_at.is_(None))
-    if organization_id is not None:
-        query = query.filter(Location.organization_id == organization_id)
-    if manager_id is not None:
-        query = query.filter(Location.manager_id == manager_id)
-    if is_municipal is not None:
-        query = query.filter(Location.is_municipal == is_municipal)
-    if unorganized_territory is not None:
-        query = query.filter(Location.unorganized_territory == unorganized_territory)
-    if search:
-        pattern = f"%{search.strip()}%"
-        query = query.filter(
-            Location.name.ilike(pattern)
-            | Location.location_code.ilike(pattern)
-            | Location.excerpt.ilike(pattern)
-        )
-    return query.offset(skip).limit(limit).all()
+    result = LocationsController(db).list_locations(
+        current_user=current_user,
+        page=page,
+        per_page=per_page,
+        search=search,
+        organization_id=organization_id,
+        manager_id=manager_id,
+        is_municipal=is_municipal,
+        unorganized_territory=unorganized_territory,
+        sort_by=sort_by,
+        sort_desc=sort_desc,
+    )
+    return {
+        "items": [LocationResponse.model_validate(item) for item in result["items"]],
+        "meta": result["meta"],
+    }
 
 
 @router.get("/{location_id}", response_model=LocationResponse)
-def get_location(
+def get_location_route(
     location_id: int,
-    _: User = Depends(
-        require_permission("PERM_VIEW_LOCATIONS")
-    ),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_VIEW_LOCATIONS")),
 ):
-    loc = (
-        db.query(Location)
-        .filter(Location.id == location_id, Location.deleted_at.is_(None))
-        .first()
-    )
-    if not loc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Location introuvable",
-        )
-    return loc
+    return LocationsController(db).get_location_for_user(location_id, current_user)
 
 
 @router.post("", response_model=LocationResponse, status_code=status.HTTP_201_CREATED)
-def create_location(
+def create_location_route(
     payload: LocationCreate,
-    _: User = Depends(
-        require_permission("PERM_CREATE_LOCATIONS")
-    ),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_CREATE_LOCATIONS")),
 ):
-    _validate_references_and_uniques(
-        db,
-        organization_id=payload.organization_id,
-        name=payload.name,
-        location_code=payload.location_code,
-        manager_id=payload.manager_id,
-    )
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    loc = Location(
-        **payload.model_dump(),
-        created_at=now,
-        updated_at=now,
-    )
-    db.add(loc)
-    db.commit()
-    db.refresh(loc)
-    return loc
+    return LocationsController(db).create_location(payload.model_dump(), current_user)
 
 
-@router.put("/{location_id}", response_model=LocationResponse)
 @router.patch("/{location_id}", response_model=LocationResponse)
-def update_location(
+def update_location_route(
     location_id: int,
     payload: LocationUpdate,
-    _: User = Depends(
-        require_permission("PERM_EDIT_LOCATIONS")
-    ),
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_EDIT_LOCATIONS")),
 ):
-    loc = (
-        db.query(Location)
-        .filter(Location.id == location_id, Location.deleted_at.is_(None))
-        .first()
-    )
-    if not loc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Location introuvable",
-        )
-
-    updates = payload.model_dump(exclude_unset=True)
-    target_org_id = updates.get("organization_id", loc.organization_id)
-    target_name = updates.get("name", loc.name)
-    target_code = updates.get("location_code", loc.location_code)
-    target_manager_id = updates.get("manager_id", loc.manager_id)
-
-    _validate_references_and_uniques(
-        db,
-        organization_id=target_org_id,
-        name=target_name,
-        location_code=target_code,
-        manager_id=target_manager_id,
-        exclude_location_id=location_id,
+    return LocationsController(db).update_location(
+        location_id, payload.model_dump(exclude_unset=True), current_user
     )
 
-    for field, value in updates.items():
-        setattr(loc, field, value)
 
-    loc.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.commit()
-    db.refresh(loc)
-    return loc
-
-
-@router.delete("/{location_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_location(
+@router.delete("/{location_id}")
+def delete_location_route(
     location_id: int,
-    _: User = Depends(
-        require_permission("PERM_DELETE_LOCATIONS")
-    ),
+    soft: bool = True,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_DELETE_LOCATIONS")),
 ):
-    loc = (
-        db.query(Location)
-        .filter(Location.id == location_id, Location.deleted_at.is_(None))
-        .first()
+    return LocationsController(db).delete_location(
+        location_id=location_id, current_user=current_user, soft=soft
     )
-    if not loc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Location introuvable",
-        )
-
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    loc.deleted_at = now
-    loc.updated_at = now
-    db.commit()
-    return None

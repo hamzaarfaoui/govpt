@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import verify_password, create_access_token
-from app.core.rbac import get_current_user, get_user_roles, get_user_permission_names
+from app.core.rbac import get_current_user, get_user_permission_names, get_user_roles
+from app.core.security import create_access_token, verify_password
 from app.models.user import User
+from app.repositories.user_repository import UserRepository
 from app.schemas.auth import LoginRequest, TokenResponse
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -14,15 +15,9 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = (
-        db.query(User)
-        .filter(
-            User.email == payload.email,
-            User.deleted_at.is_(None),
-            User.is_in_trash.is_(False),
-        )
-        .first()
-    )
+    normalized_email = payload.email.strip().lower()
+    user = UserRepository(db).get_by_email(normalized_email)
+
     if not user or not verify_password(payload.password, user.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

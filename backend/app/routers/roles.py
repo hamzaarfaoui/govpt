@@ -1,120 +1,108 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.controllers.roles_controller import RolesController
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.user import User
-from app.models.rbac import Role, Permission
-from app.schemas.role import RoleCreate, RoleUpdate, RoleResponse, PermissionResponse
+from app.schemas.role import (
+    PermissionSummary,
+    RoleCreate,
+    RolePermissionsSync,
+    RoleResponse,
+    RoleUpdate,
+)
 
-router = APIRouter(tags=["Roles & Permissions"])
+router = APIRouter(prefix="/roles", tags=["Roles & Permissions"])
 
 
-def _sync_role_permissions(db: Session, role: Role, permission_ids: list[int]) -> None:
-    perms = db.query(Permission).filter(Permission.id.in_(permission_ids)).all()
-    role.permissions = perms
-    role.permissions_list = ",".join(p.name for p in perms if p.name)
-
-
-@router.get("/permissions", response_model=list[PermissionResponse])
-def list_existing_permissions(
-    scope: str | None = Query(default=None),
-    _: User = Depends(require_permission("PERM_VIEW_MODULE_ROLES", "PERM_VIEW_ANY_ROLES")),
+@router.get("")
+def list_roles_route(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(20, ge=1, le=100),
+    search: str | None = None,
+    guard_name: str | None = None,
+    organization_id: int | None = None,
+    reseller_id: int | None = None,
+    sort_by: str | None = None,
+    sort_desc: bool = False,
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_MANAGE_ROLES")),
 ):
-    query = db.query(Permission)
-    if scope:
-        query = query.filter(Permission.scope == scope)
-    return query.all()
+    result = RolesController(db).list_roles(
+        page=page,
+        per_page=per_page,
+        search=search,
+        guard_name=guard_name,
+        organization_id=organization_id,
+        reseller_id=reseller_id,
+        sort_by=sort_by,
+        sort_desc=sort_desc,
+    )
+    return {
+        "items": [RoleResponse.model_validate(item) for item in result["items"]],
+        "meta": result["meta"],
+    }
 
 
-@router.get("/roles", response_model=list[RoleResponse])
-def list_roles(
-    organization_id: int | None = Query(default=None),
-    _: User = Depends(require_permission("PERM_VIEW_ROLES")),
+@router.get("/permissions", response_model=list[PermissionSummary])
+def list_permissions_route(
+    guard_name: str | None = None,
+    scope: str | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_VIEW_MODULE_ROLES")),
 ):
-    query = db.query(Role).filter(Role.deleted_at.is_(None))
-    if organization_id is not None:
-        query = query.filter(Role.organization_id == organization_id)
-    return query.all()
+    return RolesController(db).list_permissions(
+        guard_name=guard_name, scope=scope, search=search
+    )
 
 
-@router.get("/roles/{role_id}", response_model=RoleResponse)
-def get_role(
+@router.get("/{role_id}", response_model=RoleResponse)
+def get_role_route(
     role_id: int,
-    _: User = Depends(require_permission("PERM_CREATE_ROLES")),
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_VIEW_ROLES")),
 ):
-    role = db.query(Role).filter(Role.id == role_id, Role.deleted_at.is_(None)).first()
-    if not role:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rôle introuvable")
-    return role
+    return RolesController(db).get_or_404(role_id)
 
 
-@router.post("/roles", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)
-def create_role(
+@router.post("", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)
+def create_role_route(
     payload: RoleCreate,
-    _: User = Depends(require_permission("PERM_EDIT_ROLES")),
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_CREATE_ROLES")),
 ):
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    role_data = payload.model_dump(exclude={"permission_ids"})
-    role = Role(**role_data, created_at=now, updated_at=now)
-    db.add(role)
-    db.flush()
-
-    if payload.permission_ids:
-        _sync_role_permissions(db, role, payload.permission_ids)
-
-    db.commit()
-    db.refresh(role)
-    return role
+    return RolesController(db).create_role(payload.model_dump())
 
 
-@router.put("/roles/{role_id}", response_model=RoleResponse)
-@router.patch("/roles/{role_id}", response_model=RoleResponse)
-def update_role(
+@router.patch("/{role_id}", response_model=RoleResponse)
+def update_role_route(
     role_id: int,
     payload: RoleUpdate,
-    _: User = Depends(require_permission("PERM_DELETE_ROLES")),
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_EDIT_ROLES")),
 ):
-    role = db.query(Role).filter(Role.id == role_id, Role.deleted_at.is_(None)).first()
-    if not role:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rôle introuvable")
-
-    updates = payload.model_dump(exclude_unset=True, exclude={"permission_ids"})
-    for field, value in updates.items():
-        setattr(role, field, value)
-
-    if payload.permission_ids is not None:
-        _sync_role_permissions(db, role, payload.permission_ids)
-
-    role.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-    db.commit()
-    db.refresh(role)
-    return role
+    return RolesController(db).update_role(
+        role_id, payload.model_dump(exclude_unset=True)
+    )
 
 
-@router.delete("/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_role(
+@router.put("/{role_id}/permissions", response_model=RoleResponse)
+def sync_role_permissions_route(
     role_id: int,
-    _: User = Depends(require_permission("roles.delete", "roles.destroy", "delete-role")),
+    payload: RolePermissionsSync,
     db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_EDIT_ROLES")),
 ):
-    role = db.query(Role).filter(Role.id == role_id, Role.deleted_at.is_(None)).first()
-    if not role:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rôle introuvable")
-    if role.system:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Impossible de supprimer un rôle système",
-        )
+    return RolesController(db).sync_role_permissions(role_id, payload.permission_ids)
 
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    role.deleted_at = now
-    role.updated_at = now
-    db.commit()
-    return None
+
+@router.delete("/{role_id}")
+def delete_role_route(
+    role_id: int,
+    force: bool = False,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("PERM_DELETE_ROLES")),
+):
+    return RolesController(db).delete_role(role_id=role_id, force=force)
