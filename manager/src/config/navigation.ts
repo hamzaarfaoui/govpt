@@ -1,0 +1,60 @@
+import { PERMISSIONS, type PermissionKey } from "./rbac";
+
+export interface NavItem {
+  key: string;
+  label: string;
+  path: string;
+  requiredPermissions?: PermissionKey[];
+  comingSoon?: boolean;
+}
+
+export const SIDEBAR_ITEMS: NavItem[] = [
+  {
+    key: "dashboard",
+    label: "Tableau de bord",
+    path: "/dashboard",
+  },
+  {
+    key: "users",
+    label: "Utilisateurs",
+    path: "/users",
+    requiredPermissions: [PERMISSIONS.VIEW_USERS],
+  },
+  {
+    key: "properties",
+    label: "Biens / Properties",
+    path: "/properties",
+    requiredPermissions: [PERMISSIONS.VIEW_PROPERTIES],
+    comingSoon: true,
+  },
+  {
+    key: "auctions",
+    label: "Enchères",
+    path: "/auctions",
+    comingSoon: true,
+  },
+  {
+    key: "locations",
+    label: "Localisations",
+    path: "/locations",
+    comingSoon: true,
+  },
+  {
+    key: "organizations",
+    label: "Organisations",
+    path: "/organizations",
+    comingSoon: true,
+  },
+  {
+    key: "contacts",
+    label: "Contacts",
+    path: "/contacts",
+    comingSoon: true,
+  },
+  {
+    key: "roles",
+    label: "Rôles & Permissions",
+    path: "/roles",
+    comingSoon: true,
+  },
+];
