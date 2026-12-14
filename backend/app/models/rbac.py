@@ -67,12 +67,15 @@ class Role(BaseModel):
     name: Mapped[str] = mapped_column(String(191), nullable=False)
     guard_name: Mapped[str] = mapped_column(String(191), nullable=False)
     reseller_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("resellers.id"), nullable=True
+        BigInteger, ForeignKey("resellers.id"), nullable=True, default=3, server_default="3"
     )
     organization_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("organizations.id"), nullable=True
     )
     excerpt: Mapped[str | None] = mapped_column(String(191), nullable=True)
+    organization_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
+    )
     permissions_list: Mapped[str | None] = mapped_column(Text, nullable=True)
     system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 

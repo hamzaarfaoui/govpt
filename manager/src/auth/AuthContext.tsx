@@ -36,6 +36,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
 
   const loadMe = useCallback(async () => {
+    const token = tokenStorage.getAccessToken();
+    if (!token) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const me = await apiRequest<CurrentUser>("/auth/me", { method: "GET" }, false);
       setUser(me);

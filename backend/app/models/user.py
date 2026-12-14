@@ -36,7 +36,7 @@ class User(BaseModel):
 
     is_in_trash: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     reseller_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("resellers.id"), nullable=True
+        BigInteger, ForeignKey("resellers.id"), nullable=True, default=3, server_default="3"
     )
     organization_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("organizations.id"), nullable=True

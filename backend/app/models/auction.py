@@ -44,10 +44,6 @@ class Auction(BaseModel):
     """Modèle `auctions` aligné sur le dump MySQL et héritant de `BaseModel`."""
 
     __tablename__ = "auctions"
-
-    organization_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
-    )
     name: Mapped[str] = mapped_column(String(191), nullable=False, index=True)
     slug: Mapped[str | None] = mapped_column(String(191), unique=True, nullable=True)
     excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -88,3 +84,6 @@ class Auction(BaseModel):
         Boolean, nullable=False, default=True
     )
     delay_between_properties: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
+    )

@@ -38,7 +38,7 @@ class Organization(BaseModel):
         BigInteger, ForeignKey("users.id"), nullable=True, index=True
     )
     reseller_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("resellers.id"), nullable=False, index=True
+        BigInteger, ForeignKey("resellers.id"), nullable=False, index=True, default=3, server_default="3"
     )
 
     phone_extension: Mapped[str | None] = mapped_column(String(255), nullable=True)

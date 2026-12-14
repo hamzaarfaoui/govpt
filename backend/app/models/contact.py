@@ -31,10 +31,6 @@ class Contact(BaseModel):
     contactable_type: Mapped[str | None] = mapped_column(String(191), nullable=True)
     contactable_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
-    organization_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
-    )
-
     phone_extension: Mapped[str | None] = mapped_column(String(255), nullable=True)
     other_phones: Mapped[list[Any] | dict[str, Any] | None] = mapped_column(
         JSON, nullable=True
@@ -50,3 +46,7 @@ class Contact(BaseModel):
 
     taxes: Mapped[list[Any] | dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     uncollected_taxes: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
+    )

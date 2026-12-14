@@ -22,9 +22,6 @@ class Property(BaseModel):
 
     __tablename__ = "properties"
 
-    organization_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
-    )
     auction_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("auctions.id"), nullable=True, index=True
     )
@@ -36,6 +33,9 @@ class Property(BaseModel):
     )
     winner_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id"), nullable=True, index=True
+    )
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id"), nullable=False, index=True
     )
 
     name: Mapped[str] = mapped_column(String(191), nullable=False, index=True)

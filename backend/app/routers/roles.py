@@ -27,7 +27,7 @@ def list_roles_route(
     sort_by: str | None = None,
     sort_desc: bool = False,
     db: Session = Depends(get_db),
-    _: User = Depends(require_permission("PERM_MANAGE_ROLES")),
+    _: User = Depends(require_permission("PERM_VIEW_MODULE_ROLES")),
 ):
     result = RolesController(db).list_roles(
         page=page,

@@ -55,7 +55,7 @@ class ContactImportService:
 
             legal_form = (
                 self.db.query(Label)
-                .filter(Label.name_translate["fr"].astext == owner_type)
+                .filter(Label.name_translate["fr"].as_string == owner_type)
                 .first()
             )
 

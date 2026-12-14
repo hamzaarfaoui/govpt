@@ -7,6 +7,7 @@ import { DashboardLayout } from "./layouts/DashboardLayout";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { LoginPage } from "./pages/LoginPage";
+import { UsersPage } from "./pages/UsersPage";
 
 const UsersPlaceholderPage: React.FC = () => (
   <div style={{ backgroundColor: "#fff", padding: "1.5rem", borderRadius: "0.75rem" }}>
@@ -29,7 +30,7 @@ export const App: React.FC = () => {
               <Route
                 element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_USERS]} />}
               >
-                <Route path="/users" element={<UsersPlaceholderPage />} />
+                <Route path="/users" element={<UsersPage />} />
               </Route>
             </Route>
           </Route>
