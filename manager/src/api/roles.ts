@@ -60,13 +60,14 @@ export const rolesApi = {
 
   update(id: number, payload: RoleUpdatePayload): Promise<RoleItem> {
     return apiRequest<RoleItem>(`/roles/${id}`, {
-      method: "PUT",
+      method: "PATCH",
       body: JSON.stringify(payload),
     });
   },
 
-  remove(id: number): Promise<{ deleted: boolean; id: number }> {
-    return apiRequest<{ deleted: boolean; id: number }>(`/roles/${id}`, {
+  remove(id: number, force = false): Promise<{ deleted: boolean; id: number }> {
+    const query = force ? "?force=true" : "";
+    return apiRequest<{ deleted: boolean; id: number }>(`/roles/${id}${query}`, {
       method: "DELETE",
     });
   },

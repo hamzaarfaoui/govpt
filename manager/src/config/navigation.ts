@@ -22,7 +22,7 @@ export const SIDEBAR_ITEMS: NavItem[] = [
   },
   {
     key: "properties",
-    label: "Biens / Properties",
+    label: "Properties",
     path: "/properties",
     requiredPermissions: [PERMISSIONS.VIEW_PROPERTIES],
     comingSoon: true,
@@ -55,6 +55,6 @@ export const SIDEBAR_ITEMS: NavItem[] = [
     key: "roles",
     label: "Rôles & Permissions",
     path: "/roles",
-    comingSoon: true,
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_ROLES],
   },
 ];
