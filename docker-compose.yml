@@ -88,12 +88,15 @@ services:
         VITE_APP_URL: ${VITE_APP_URL:-http://manager.govpt.localhost}
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-https://api.govpt.localhost}
     container_name: govpt_manager
+    restart: unless-stopped
+    networks:
+      - govpt_net
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.manager.rule=Host(`manager.govpt.localhost`)"
-      - "traefik.http.routers.manager.entrypoints=web"
+      - "traefik.http.routers.manager.entrypoints=websecure"
+      - "traefik.http.routers.manager.tls=true"
       - "traefik.http.services.manager.loadbalancer.server.port=80"
-    restart: unless-stopped
 
 volumes:
   mysql_data:
