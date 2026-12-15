@@ -55,7 +55,7 @@ export const organizationsApi = {
 
   update(id: number, payload: OrganizationUpdatePayload): Promise<OrganizationItem> {
     return apiRequest<OrganizationItem>(`/organizations/${id}`, {
-      method: "PUT",
+      method: "PATCH",
       body: JSON.stringify(payload),
     });
   },

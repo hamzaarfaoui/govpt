@@ -43,7 +43,7 @@ export const SIDEBAR_ITEMS: NavItem[] = [
     key: "organizations",
     label: "Organisations",
     path: "/organizations",
-    comingSoon: true,
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_ORGANIZATIONS],
   },
   {
     key: "contacts",
