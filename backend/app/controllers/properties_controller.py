@@ -8,7 +8,13 @@ from app.controllers.base_controller import BaseController
 from app.models.property import Property
 from app.models.user import User
 from app.repositories.property_repository import PropertyRepository
+from app.services.allowed_locations import (
+    get_allowed_location_ids,
+    sync_allowed_locations,
+)
 from app.services.property_import.importer import PropertyImporter
+
+PROPERTY_MODEL_TYPE = "App\\Models\\Property"
 
 
 class PropertiesController(BaseController[Property, PropertyRepository]):
@@ -114,10 +120,15 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
     ) -> Property:
         prop = self.get_or_404(property_id)
         self._ensure_can_access_property(prop, current_user)
+        prop.location_ids = get_allowed_location_ids(
+            self.db, PROPERTY_MODEL_TYPE, prop.id
+        )
         return prop
 
     def create_property(self, data: dict[str, Any], current_user: User) -> Property:
         payload = dict(data)
+        location_ids = payload.pop("location_ids", [])
+
         payload["name"] = payload["name"].strip()
         if payload.get("reference"):
             payload["reference"] = payload["reference"].strip()
@@ -152,13 +163,22 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
         else:
             payload["slug"] = self.repository.generate_unique_slug(payload["name"])
 
-        return self.create_item(payload, commit=True)
+        prop = self.create_item(payload, commit=False)
+        self.db.flush()
+        sync_allowed_locations(self.db, PROPERTY_MODEL_TYPE, prop.id, location_ids)
+        self.repository.commit()
+        self.db.refresh(prop)
+        prop.location_ids = get_allowed_location_ids(
+            self.db, PROPERTY_MODEL_TYPE, prop.id
+        )
+        return prop
 
     def update_property(
         self, property_id: int, data: dict[str, Any], current_user: User
     ) -> Property:
         prop = self.get_property_for_user(property_id, current_user)
         payload = dict(data)
+        location_ids = payload.pop("location_ids", None)
 
         for field in ("name", "reference", "property_type", "status"):
             if field in payload and payload[field] is not None:
@@ -184,7 +204,15 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
             pre_opening_at=payload.get("pre_opening_at", prop.pre_opening_at),
         )
 
-        return self.update_item(prop.id, payload, commit=True)
+        prop = self.update_item(prop.id, payload, commit=False)
+        if location_ids is not None:
+            sync_allowed_locations(self.db, PROPERTY_MODEL_TYPE, prop.id, location_ids)
+        self.repository.commit()
+        self.db.refresh(prop)
+        prop.location_ids = get_allowed_location_ids(
+            self.db, PROPERTY_MODEL_TYPE, prop.id
+        )
+        return prop
 
     def delete_property(
         self, property_id: int, current_user: User, soft: bool = True
