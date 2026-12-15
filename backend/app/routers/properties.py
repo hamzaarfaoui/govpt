@@ -1,6 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.controllers.properties_controller import PropertiesController
@@ -11,6 +12,21 @@ from app.schemas.property import PropertyCreate, PropertyResponse, PropertyUpdat
 from app.schemas.property_import import PropertyImportResponse
 
 router = APIRouter(prefix="/properties", tags=["Properties"])
+
+
+@router.get("/registration-divisions")
+def list_registration_divisions_route(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("PERM_VIEW_MODULE_PROPERTIES")),
+):
+    _ = current_user
+    try:
+        rows = db.execute(
+            text("SELECT id, name FROM registration_divisions ORDER BY name ASC")
+        ).fetchall()
+        return [{"id": int(r.id), "name": str(r.name)} for r in rows]
+    except Exception:
+        return []
 
 
 @router.get("")
@@ -94,6 +110,7 @@ def delete_property_route(
         property_id=property_id, current_user=current_user, soft=soft
     )
 
+
 @router.post("/import", response_model=PropertyImportResponse, status_code=status.HTTP_200_OK)
 async def import_properties_route(
     file: UploadFile = File(...),
@@ -133,4 +150,3 @@ async def import_properties_route(
         use_default_address=use_default_address,
         dry_run=dry_run,
     )
-

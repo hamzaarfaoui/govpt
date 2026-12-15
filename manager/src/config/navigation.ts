@@ -25,7 +25,6 @@ export const SIDEBAR_ITEMS: NavItem[] = [
     label: "Properties",
     path: "/properties",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_PROPERTIES],
-    comingSoon: true,
   },
   {
     key: "auctions",

@@ -1,7 +1,8 @@
 import re
+from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import or_, text
 
 from app.models.property import Property
 from app.repositories.base_repository import BaseRepository
@@ -42,24 +43,84 @@ class PropertyRepository(BaseRepository[Property]):
             candidate = f"{base_slug}-{counter}"
         return candidate
 
+    def get_contact_ids(self, property_id: int) -> list[int]:
+        rows = self.db.execute(
+            text(
+                """
+                SELECT contact_id
+                FROM contact_property
+                WHERE property_id = :property_id
+                ORDER BY contact_id ASC
+                """
+            ),
+            {"property_id": property_id},
+        ).fetchall()
+        return [int(r.contact_id) for r in rows]
+
+    def sync_contacts(
+        self,
+        property_id: int,
+        contact_ids: list[int],
+        property_type: str = "App\\Models\\Property",
+    ) -> list[int]:
+        unique_ids = sorted({int(cid) for cid in contact_ids})
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        self.db.execute(
+            text("DELETE FROM contact_property WHERE property_id = :property_id"),
+            {"property_id": property_id},
+        )
+
+        for cid in unique_ids:
+            self.db.execute(
+                text(
+                    """
+                    INSERT INTO contact_property (
+                        contact_id, property_id, property_type, created_at, updated_at
+                    )
+                    VALUES (
+                        :contact_id, :property_id, :property_type, :created_at, :updated_at
+                    )
+                    """
+                ),
+                {
+                    "contact_id": cid,
+                    "property_id": property_id,
+                    "property_type": property_type,
+                    "created_at": now,
+                    "updated_at": now,
+                },
+            )
+        return unique_ids
+
     def search_paginated(
         self,
         page: int = 1,
         per_page: int = 20,
         search: str | None = None,
         filters: dict[str, Any] | None = None,
+        allowed_property_ids: list[int] | None = None,
         sort_by: str | None = None,
         sort_desc: bool | None = None,
     ) -> tuple[list[Property], int]:
         query = self.get_base_query()
+
+        if allowed_property_ids is not None:
+            if not allowed_property_ids:
+                return [], 0
+            query = query.filter(Property.id.in_(allowed_property_ids))
+
         if search and search.strip():
             term = f"%{search.strip()}%"
             query = query.filter(
                 or_(
-                    Property.name.ilike(term),
-                    Property.slug.ilike(term),
-                    Property.reference.ilike(term),
+                    Property.registration_number.ilike(term),
+                    Property.property_number.ilike(term),
                     Property.property_type.ilike(term),
+                    Property.slug.ilike(term),
+                    Property.designation.ilike(term),
+                    Property.reference_css.ilike(term),
+                    Property.customer.ilike(term),
                     Property.city.ilike(term),
                     Property.address.ilike(term),
                 )
