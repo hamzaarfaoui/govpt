@@ -29,9 +29,9 @@ export const SIDEBAR_ITEMS: NavItem[] = [
   },
   {
     key: "auctions",
-    label: "Enchères",
+    label: "Encans",
     path: "/auctions",
-    comingSoon: true,
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_AUCTIONS],
   },
   {
     key: "locations",

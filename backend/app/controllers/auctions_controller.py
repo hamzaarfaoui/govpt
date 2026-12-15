@@ -8,6 +8,12 @@ from app.controllers.base_controller import BaseController
 from app.models.auction import Auction
 from app.models.user import User
 from app.repositories.auction_repository import AuctionRepository
+from app.services.allowed_locations import (
+    get_allowed_location_ids,
+    sync_allowed_locations,
+)
+
+AUCTION_MODEL_TYPE = "App\\Models\\Auction"
 
 
 class AuctionsController(BaseController[Auction, AuctionRepository]):
@@ -104,11 +110,15 @@ class AuctionsController(BaseController[Auction, AuctionRepository]):
     ) -> Auction:
         auction = self.get_or_404(auction_id)
         self._ensure_can_access_auction(auction, current_user)
+        auction.location_ids = get_allowed_location_ids(
+            self.db, AUCTION_MODEL_TYPE, auction.id
+        )
         return auction
 
     def create_auction(self, data: dict[str, Any], current_user: User) -> Auction:
         payload = dict(data)
         manager_ids = payload.pop("manager_ids", [])
+        location_ids = payload.pop("location_ids", [])
 
         payload["name"] = payload["name"].strip()
         payload["auction_type"] = payload["auction_type"].strip()
@@ -140,8 +150,13 @@ class AuctionsController(BaseController[Auction, AuctionRepository]):
         auction = self.create_item(payload, commit=False)
         if manager_ids:
             self.repository.sync_managers(auction.id, manager_ids, commit=False)
+        self.db.flush()
+        sync_allowed_locations(self.db, AUCTION_MODEL_TYPE, auction.id, location_ids)
         self.repository.commit()
         self.db.refresh(auction)
+        auction.location_ids = get_allowed_location_ids(
+            self.db, AUCTION_MODEL_TYPE, auction.id
+        )
         return auction
 
     def update_auction(
@@ -150,6 +165,7 @@ class AuctionsController(BaseController[Auction, AuctionRepository]):
         auction = self.get_auction_for_user(auction_id, current_user)
         payload = dict(data)
         manager_ids = payload.pop("manager_ids", None)
+        location_ids = payload.pop("location_ids", None)
 
         if "name" in payload and payload["name"] is not None:
             payload["name"] = payload["name"].strip()
@@ -187,8 +203,13 @@ class AuctionsController(BaseController[Auction, AuctionRepository]):
         auction = self.update_item(auction.id, payload, commit=False)
         if manager_ids is not None:
             self.repository.sync_managers(auction.id, manager_ids, commit=False)
+        if location_ids is not None:
+            sync_allowed_locations(self.db, AUCTION_MODEL_TYPE, auction.id, location_ids)
         self.repository.commit()
         self.db.refresh(auction)
+        auction.location_ids = get_allowed_location_ids(
+            self.db, AUCTION_MODEL_TYPE, auction.id
+        )
         return auction
 
     def delete_auction(

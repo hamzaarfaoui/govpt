@@ -41,6 +41,7 @@ class AuctionBase(BaseModel):
 
 class AuctionCreate(AuctionBase):
     manager_ids: list[int] = []
+    location_ids: list[int] = []
 
 
 class AuctionUpdate(BaseModel):
@@ -76,6 +77,7 @@ class AuctionUpdate(BaseModel):
     is_starting_amount_automatic: bool | None = None
     delay_between_properties: int | None = None
     manager_ids: list[int] | None = None
+    location_ids: list[int] | None = None
 
 
 class AuctionResponse(BaseModel):
@@ -113,6 +115,8 @@ class AuctionResponse(BaseModel):
     deposit_required_to_bet_online: bool
     is_starting_amount_automatic: bool
     delay_between_properties: int | None = None
+
+    location_ids: list[int] = []
 
     created_at: datetime | None = None
     updated_at: datetime | None = None
