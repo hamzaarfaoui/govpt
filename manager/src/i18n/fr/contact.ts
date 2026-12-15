@@ -2,6 +2,7 @@ export default {
   TITLE: "Propriétaires",
   NEW: "Nouveau propriétaire",
   EDIT: "Modifier le propriétaire",
+  ORGANIZATION: "Organisation",
   PERMISSIONS: {
     PERM_VIEW_MODULE_CONTACTS: "Voir module propriétaires",
     PERM_VIEW_ANY_CONTACTS: "Voir Tous les propriétaires",

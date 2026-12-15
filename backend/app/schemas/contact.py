@@ -38,7 +38,7 @@ class ContactBase(BaseModel):
 
 
 class ContactCreate(ContactBase):
-    pass
+    location_ids: list[int] = []
 
 
 class ContactUpdate(BaseModel):
@@ -72,6 +72,8 @@ class ContactUpdate(BaseModel):
 
     taxes: list[Any] | dict[str, Any] | None = None
     uncollected_taxes: bool | None = None
+
+    location_ids: list[int] | None = None
 
 
 class ContactResponse(BaseModel):
@@ -108,6 +110,8 @@ class ContactResponse(BaseModel):
 
     taxes: list[Any] | dict[str, Any] | None = None
     uncollected_taxes: bool
+
+    location_ids: list[int] = []
 
     created_at: datetime | None = None
     updated_at: datetime | None = None

@@ -185,7 +185,7 @@ export function AuctionFormModal({
     if (preOpeningAt.trim()) {
       const preOpenTs = new Date(preOpeningAt).getTime();
       if (Number.isNaN(preOpenTs)) {
-        return "La date de pré-ouverture (`pre_opening_at`) est invalide.";
+        return "La date de pré-ouverture est invalide.";
       }
       if (!(preOpenTs < startTs && startTs < endTs)) {
         return "Ordre requis : Pré-ouverture < Date de début < Date de début.";
@@ -489,7 +489,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-delay">
-                Délai (`delay`)
+                Délai
               </label>
               <input
                 id="auc-delay"

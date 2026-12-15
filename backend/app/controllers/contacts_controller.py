@@ -7,6 +7,12 @@ from app.controllers.base_controller import BaseController
 from app.models.contact import Contact
 from app.models.user import User
 from app.repositories.contact_repository import ContactRepository
+from app.services.allowed_locations import (
+    get_allowed_location_ids,
+    sync_allowed_locations,
+)
+
+CONTACT_MODEL_TYPE = "App\\Models\\Contact"
 
 
 class ContactsController(BaseController[Contact, ContactRepository]):
@@ -111,6 +117,9 @@ class ContactsController(BaseController[Contact, ContactRepository]):
     ) -> Contact:
         contact = self.get_or_404(contact_id)
         self._ensure_can_access_contact(contact, current_user)
+        contact.location_ids = get_allowed_location_ids(
+            self.db, CONTACT_MODEL_TYPE, contact.id
+        )
         return contact
 
     def create_contact(
@@ -120,6 +129,7 @@ class ContactsController(BaseController[Contact, ContactRepository]):
         allow_duplicate: bool = False,
     ) -> Contact:
         payload = self._normalize_payload(dict(data))
+        location_ids = payload.pop("location_ids", [])
 
         if not current_user.is_staff and current_user.organization_id is not None:
             payload["organization_id"] = current_user.organization_id
@@ -143,18 +153,35 @@ class ContactsController(BaseController[Contact, ContactRepository]):
                     ),
                 )
 
-        return self.create_item(payload, commit=True)
+        contact = self.create_item(payload, commit=False)
+        self.db.flush()
+        sync_allowed_locations(self.db, CONTACT_MODEL_TYPE, contact.id, location_ids)
+        self.repository.commit()
+        self.db.refresh(contact)
+        contact.location_ids = get_allowed_location_ids(
+            self.db, CONTACT_MODEL_TYPE, contact.id
+        )
+        return contact
 
     def update_contact(
         self, contact_id: int, data: dict[str, Any], current_user: User
     ) -> Contact:
         contact = self.get_contact_for_user(contact_id, current_user)
         payload = self._normalize_payload(dict(data))
+        location_ids = payload.pop("location_ids", None)
 
         if not current_user.is_staff:
             payload.pop("organization_id", None)
 
-        return self.update_item(contact.id, payload, commit=True)
+        contact = self.update_item(contact.id, payload, commit=False)
+        if location_ids is not None:
+            sync_allowed_locations(self.db, CONTACT_MODEL_TYPE, contact.id, location_ids)
+        self.repository.commit()
+        self.db.refresh(contact)
+        contact.location_ids = get_allowed_location_ids(
+            self.db, CONTACT_MODEL_TYPE, contact.id
+        )
+        return contact
 
     def delete_contact(
         self, contact_id: int, current_user: User, soft: bool = True

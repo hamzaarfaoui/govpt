@@ -47,9 +47,9 @@ export const SIDEBAR_ITEMS: NavItem[] = [
   },
   {
     key: "contacts",
-    label: "Contacts",
+    label: "Propriétaires",
     path: "/contacts",
-    comingSoon: true,
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_CONTACTS],
   },
   {
     key: "roles",
