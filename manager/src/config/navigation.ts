@@ -18,13 +18,13 @@ export const SIDEBAR_ITEMS: NavItem[] = [
     key: "users",
     label: "Utilisateurs",
     path: "/users",
-    requiredPermissions: [PERMISSIONS.VIEW_USERS],
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_USERS],
   },
   {
     key: "properties",
     label: "Properties",
     path: "/properties",
-    requiredPermissions: [PERMISSIONS.VIEW_PROPERTIES],
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_PROPERTIES],
     comingSoon: true,
   },
   {
@@ -35,9 +35,9 @@ export const SIDEBAR_ITEMS: NavItem[] = [
   },
   {
     key: "locations",
-    label: "Localisations",
+    label: "Emplacements",
     path: "/locations",
-    comingSoon: true,
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_LOCATIONS],
   },
   {
     key: "organizations",

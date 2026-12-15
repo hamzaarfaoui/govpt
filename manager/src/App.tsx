@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { RolesPage } from "./pages/RolesPage";
 import { UsersPage } from "./pages/UsersPage";
 import { OrganizationsPage } from "./pages/OrganizationsPage";
+import { LocationsPage } from "./pages/LocationsPage";
 
 export const App: React.FC = () => {
   return (
@@ -24,21 +25,27 @@ export const App: React.FC = () => {
               <Route path="/dashboard" element={<DashboardPage />} />
 
               <Route
-                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_USERS]} />}
+                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_USERS]} />}
               >
                 <Route path="/users" element={<UsersPage />} />
               </Route>
 
               <Route
-                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_ROLES]} />}
+                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_ROLES]} />}
               >
                 <Route path="/roles" element={<RolesPage />} />
               </Route>
 
               <Route
-                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_ORGANIZATIONS]} />}
+                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_ORGANIZATIONS]} />}
               >
                 <Route path="/organizations" element={<OrganizationsPage />} />
+              </Route>
+
+              <Route
+                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_LOCATIONS]} />}
+              >
+                <Route path="/locations" element={<LocationsPage />} />
               </Route>
             </Route>
           </Route>
