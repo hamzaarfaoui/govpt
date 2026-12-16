@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useAuth } from "../auth/AuthContext";
 import { auctionsApi } from "../api/auctions";
 import { contactsApi } from "../api/contacts";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
 import { propertiesApi } from "../api/properties";
 import { PropertyFormModal } from "../components/properties/PropertyFormModal";
+import { PropertyImportModal } from "../components/properties/PropertyImportModal";
 import { useI18n } from "../i18n";
 import type { AuctionItem } from "../types/auction";
 import type { ContactItem } from "../types/contact";
@@ -31,8 +33,16 @@ function extractErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function mergeById<T extends { id: number }>(prev: T[], incoming: T[]): T[] {
+  const map = new Map<number, T>();
+  for (const item of prev) map.set(Number(item.id), item);
+  for (const item of incoming) map.set(Number(item.id), item);
+  return Array.from(map.values());
+}
+
 export function PropertiesPage() {
   const { t } = useI18n();
+  const { hasPermission } = useAuth();
 
   const [properties, setProperties] = useState<PropertyItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -61,6 +71,7 @@ export function PropertiesPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<PropertyItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -173,10 +184,28 @@ export function PropertiesPage() {
     setEditingProperty(prop);
     setModalOpen(true);
 
+    const orgId = Number(prop.organization_id);
+    if (orgId) {
+      contactsApi
+        .list({ page: 1, per_page: 100, organization_id: orgId } as Parameters<typeof contactsApi.list>[0])
+        .then((res) => {
+          setContacts((prev) => mergeById(prev, res.items ?? []));
+        })
+        .catch(() => {});
+
+      locationsApi
+        .list({ page: 1, per_page: 100, organization_id: orgId } as Parameters<typeof locationsApi.list>[0])
+        .then((res) => {
+          setLocations((prev) => mergeById(prev, res.items ?? []));
+        })
+        .catch(() => {});
+    }
+
     try {
       const fullProp = await propertiesApi.getById(prop.id);
       setEditingProperty(fullProp);
     } catch {
+      // Garde la propriété déjà chargée en cas d'échec du détail
     }
   }
 
@@ -269,9 +298,20 @@ export function PropertiesPage() {
           </p>
         </div>
 
-        <button type="button" className="btn-primary" onClick={openCreateModal}>
-          + {t("PROPERTY.NEW")}
-        </button>
+        <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+          {hasPermission(["PERM_IMPORT_PROPERTIES"]) && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setImportModalOpen(true)}
+            >
+              Importer des propriétés
+            </button>
+          )}
+          <button type="button" className="btn-primary" onClick={openCreateModal}>
+            + {t("PROPERTY.NEW")}
+          </button>
+        </div>
       </div>
 
       <form
@@ -461,6 +501,17 @@ export function PropertiesPage() {
         errorMessage={modalError}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
+      />
+
+      <PropertyImportModal
+        isOpen={importModalOpen}
+        organizations={organizations}
+        auctions={auctions}
+        onClose={() => setImportModalOpen(false)}
+        onImported={async () => {
+          setActionNotice("Import des propriétés confirmé.");
+          await fetchProperties(1);
+        }}
       />
     </div>
   );

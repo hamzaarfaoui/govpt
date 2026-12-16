@@ -23,32 +23,56 @@ export function LocationsMultiSelect({
   const [filterText, setFilterText] = useState("");
 
   const hasOrganization = organizationId !== undefined && organizationId !== "";
+  const normalizedSelectedIds = useMemo(
+    () => selectedIds.map((id) => Number(id)),
+    [selectedIds]
+  );
 
   const availableLocations = useMemo(() => {
     if (requireOrganization && !hasOrganization) {
       return [];
     }
 
+    const selectedSet = new Set(normalizedSelectedIds);
+
     const byOrg = hasOrganization
-      ? locations.filter((loc) => loc.organization_id === Number(organizationId))
+      ? locations.filter(
+          (loc) =>
+            Number(loc.organization_id) === Number(organizationId) ||
+            selectedSet.has(Number(loc.id))
+        )
       : locations;
 
     const query = filterText.trim().toLowerCase();
-    if (!query) return byOrg;
+    const filtered = !query
+      ? byOrg
+      : byOrg.filter((loc) => {
+          const nameMatch = loc.name.toLowerCase().includes(query);
+          const codeMatch = (loc.location_code ?? "").toLowerCase().includes(query);
+          return nameMatch || codeMatch;
+        });
 
-    return byOrg.filter((loc) => {
-      const nameMatch = loc.name.toLowerCase().includes(query);
-      const codeMatch = (loc.location_code ?? "").toLowerCase().includes(query);
-      return nameMatch || codeMatch;
+    return [...filtered].sort((a, b) => {
+      const aSelected = selectedSet.has(Number(a.id)) ? 0 : 1;
+      const bSelected = selectedSet.has(Number(b.id)) ? 0 : 1;
+      return aSelected - bSelected;
     });
-  }, [locations, organizationId, hasOrganization, requireOrganization, filterText]);
+  }, [
+    locations,
+    organizationId,
+    hasOrganization,
+    requireOrganization,
+    filterText,
+    normalizedSelectedIds,
+  ]);
 
   function toggleLocation(id: number) {
     if (disabled) return;
-    if (selectedIds.includes(id)) {
-      onChange(selectedIds.filter((item) => item !== id));
+    const numericId = Number(id);
+    if (normalizedSelectedIds.includes(numericId)) {
+      onChange(normalizedSelectedIds.filter((item) => item !== numericId));
     } else {
-      onChange([...selectedIds, id]);
+      onChange([...normalizedSelectedIds, numericId]);
     }
   }
 
@@ -63,9 +87,10 @@ export function LocationsMultiSelect({
         }}
       >
         <label className="form-label" style={{ margin: 0 }}>
-          {label} ({selectedIds.length} sélectionnée{selectedIds.length > 1 ? "s" : ""})
+          {label} ({normalizedSelectedIds.length} sélectionnée
+          {normalizedSelectedIds.length > 1 ? "s" : ""})
         </label>
-        {selectedIds.length > 0 && !disabled && (
+        {normalizedSelectedIds.length > 0 && !disabled && (
           <button
             type="button"
             className="btn-secondary"
@@ -121,7 +146,7 @@ export function LocationsMultiSelect({
               </span>
             ) : (
               availableLocations.map((loc) => {
-                const checked = selectedIds.includes(loc.id);
+                const checked = normalizedSelectedIds.includes(Number(loc.id));
                 return (
                   <label
                     key={loc.id}

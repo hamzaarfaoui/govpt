@@ -1,6 +1,7 @@
 from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from app.models.auction import Auction
 from app.models.user import User
@@ -17,6 +18,28 @@ class PropertyImporter:
         self.location_service = LocationImportService(db)
         self.property_service = PropertyImportService(db)
         self.contact_service = ContactImportService(db)
+
+    def _sync_model_allowed_locations(
+        self,
+        model_type: str,
+        model_id: int,
+        location_ids: list[int],
+    ) -> None:
+        self.db.execute(
+            text(
+                "DELETE FROM model_allowed_locations "
+                "WHERE model_type = :model_type AND model_id = :model_id"
+            ),
+            {"model_type": model_type, "model_id": model_id},
+        )
+        for loc_id in dict.fromkeys(location_ids):
+            self.db.execute(
+                text(
+                    "INSERT INTO model_allowed_locations (model_type, model_id, location_id) "
+                    "VALUES (:model_type, :model_id, :location_id)"
+                ),
+                {"model_type": model_type, "model_id": model_id, "location_id": loc_id},
+            )
 
     def import_file(
         self,
@@ -82,6 +105,7 @@ class PropertyImporter:
                     auction=auction,
                     organization_id=org_id,
                     stats=stats,
+                    current_user_id=int(current_user.id),
                 )
                 contact_ids = self.contact_service.upsert_contacts(
                     row=row,
@@ -94,12 +118,10 @@ class PropertyImporter:
                     contacts_locations.setdefault(cid, []).extend(location_ids)
 
                 self.contact_service.sync_property_contacts(prop.id, contact_ids)
-                self.contact_service.sync_pivot(
-                    table="property_location",
-                    owner_col="property_id",
-                    owner_id=prop.id,
-                    target_col="location_id",
-                    ids=location_ids,
+                self._sync_model_allowed_locations(
+                    model_type="App\\Models\\Property",
+                    model_id=prop.id,
+                    location_ids=location_ids,
                 )
             except HTTPException:
                 raise

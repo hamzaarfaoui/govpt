@@ -36,6 +36,7 @@ class PropertyImportService:
         auction: Auction,
         organization_id: int,
         stats: dict[str, Any],
+        current_user_id: int,
     ) -> Property:
         property_number = row["NUMÉRO DE DOSSIER"].strip()
         prop = (
@@ -92,12 +93,10 @@ class PropertyImportService:
         prop.owed_taxes_municipality = taxes_mun
         prop.owed_taxes_school_board = total_school
         if taxes_s2 > 0:
-            prop.taxes_school_board_list = json.dumps(
-                [
-                    {"name": "Taxes scolaires 1", "value": taxes_s1},
-                    {"name": "Taxes scolaires 2", "value": taxes_s2},
-                ]
-            )
+            prop.taxes_school_board_list = [
+                {"name": "Taxes scolaires 1", "value": taxes_s1},
+                {"name": "Taxes scolaires 2", "value": taxes_s2},
+            ]
         prop.reference_css = row.get("RÉFÉRENCE CSS") or None
         prop.registration_number = row.get("MATRICULE") or None
         prop.property_type = row.get("TYPE DE PROPRIÉTÉ") or None
@@ -105,6 +104,8 @@ class PropertyImportService:
         prop.origin = row.get("PROVENANCE") or None
         prop.auction_id = auction.id
         prop.organization_id = organization_id
+        prop.created_by = current_user_id
+        prop.updated_by = current_user_id
 
         self.db.add(prop)
         self.db.flush()

@@ -133,8 +133,8 @@ export function PropertyFormModal({
         : [];
       setBatchRows(existingBatches.length > 0 ? existingBatches : [""]);
 
-      setSelectedLocationIds(property.location_ids ?? []);
-      setSelectedContactIds(property.contact_ids ?? []);
+      setSelectedLocationIds((property.location_ids ?? []).map((id) => Number(id)));
+      setSelectedContactIds((property.contact_ids ?? []).map((id) => Number(id)));
 
       setTaxable(Boolean(property.taxable));
       setActive(property.active !== undefined ? Boolean(property.active) : true);
@@ -207,12 +207,12 @@ export function PropertyFormModal({
 
   const filteredAuctions = useMemo(() => {
     if (organizationId === "") return [];
-    return auctions.filter((a) => a.organization_id === Number(organizationId));
+    return auctions.filter((a) => Number(a.organization_id) === Number(organizationId));
   }, [auctions, organizationId]);
 
   const effectiveLocationOrgId: number | "" = useMemo(() => {
     if (auctionId !== "") {
-      const foundAuction = auctions.find((a) => a.id === Number(auctionId));
+      const foundAuction = auctions.find((a) => Number(a.id) === Number(auctionId));
       if (foundAuction) return foundAuction.organization_id;
     }
     return organizationId;
@@ -220,11 +220,40 @@ export function PropertyFormModal({
 
   const availableContacts = useMemo(() => {
     if (organizationId === "") return [];
-    const byOrg = contacts.filter((c) => c.organization_id === Number(organizationId));
+    const selectedSet = new Set(selectedContactIds.map((id) => Number(id)));
+
+    const byOrg = contacts.filter(
+      (c) =>
+        Number(c.organization_id) === Number(organizationId) ||
+        selectedSet.has(Number(c.id))
+    );
+
+    const existingIds = new Set(byOrg.map((c) => Number(c.id)));
+    const fallbackSelectedContacts: ContactItem[] = Array.from(selectedSet)
+      .filter((id) => !existingIds.has(id))
+      .map(
+        (id) =>
+          ({
+            id,
+            organization_id: Number(organizationId),
+            firstname: "",
+            lastname: "",
+            company_name: "",
+          }) as ContactItem
+      );
+
+    const merged = [...fallbackSelectedContacts, ...byOrg];
     const q = contactSearch.trim().toLowerCase();
-    if (!q) return byOrg;
-    return byOrg.filter((c) => formatContactLabel(c).toLowerCase().includes(q));
-  }, [contacts, organizationId, contactSearch]);
+    const filtered = !q
+      ? merged
+      : merged.filter((c) => formatContactLabel(c).toLowerCase().includes(q));
+
+    return [...filtered].sort((a, b) => {
+      const aSelected = selectedSet.has(Number(a.id)) ? 0 : 1;
+      const bSelected = selectedSet.has(Number(b.id)) ? 0 : 1;
+      return aSelected - bSelected;
+    });
+  }, [contacts, organizationId, contactSearch, selectedContactIds]);
 
   function handleOrganizationChange(nextOrg: number | "") {
     setOrganizationId(nextOrg);
@@ -238,14 +267,16 @@ export function PropertyFormModal({
 
     setAuctionId((prevAuctionId) => {
       if (prevAuctionId === "") return "";
-      const found = auctions.find((a) => a.id === Number(prevAuctionId));
-      return found && found.organization_id === Number(nextOrg) ? prevAuctionId : "";
+      const found = auctions.find((a) => Number(a.id) === Number(prevAuctionId));
+      return found && Number(found.organization_id) === Number(nextOrg)
+        ? prevAuctionId
+        : "";
     });
 
     setSelectedLocationIds((prev) =>
       prev.filter((id) => {
-        const loc = locations.find((l) => l.id === id);
-        return loc ? loc.organization_id === Number(nextOrg) : false;
+        const loc = locations.find((l) => Number(l.id) === Number(id));
+        return loc ? Number(loc.organization_id) === Number(nextOrg) : false;
       })
     );
   }
@@ -254,7 +285,7 @@ export function PropertyFormModal({
     setAuctionId(nextAuctionId);
     if (nextAuctionId === "") return;
 
-    const foundAuction = auctions.find((a) => a.id === Number(nextAuctionId));
+    const foundAuction = auctions.find((a) => Number(a.id) === Number(nextAuctionId));
     if (!foundAuction) return;
 
     if (organizationId === "") {
@@ -263,18 +294,19 @@ export function PropertyFormModal({
 
     setSelectedLocationIds((prev) =>
       prev.filter((id) => {
-        const loc = locations.find((l) => l.id === id);
-        return loc ? loc.organization_id === foundAuction.organization_id : false;
+        const loc = locations.find((l) => Number(l.id) === Number(id));
+        return loc ? Number(loc.organization_id) === Number(foundAuction.organization_id) : false;
       })
     );
   }
 
   function toggleContact(contactId: number) {
     if (submitting) return;
-    if (selectedContactIds.includes(contactId)) {
-      setSelectedContactIds(selectedContactIds.filter((id) => id !== contactId));
+    const numericId = Number(contactId);
+    if (selectedContactIds.includes(numericId)) {
+      setSelectedContactIds(selectedContactIds.filter((id) => id !== numericId));
     } else {
-      setSelectedContactIds([...selectedContactIds, contactId]);
+      setSelectedContactIds([...selectedContactIds, numericId]);
     }
   }
 
@@ -545,7 +577,7 @@ export function PropertyFormModal({
                       >
                         <input
                           type="checkbox"
-                          checked={selectedContactIds.includes(cnt.id)}
+                          checked={selectedContactIds.includes(Number(cnt.id))}
                           disabled={submitting}
                           onChange={() => toggleContact(cnt.id)}
                         />

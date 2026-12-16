@@ -15,7 +15,7 @@ class PropertyBase(BaseModel):
     property_type: str = Field(..., min_length=1, max_length=191)
     property_number: str | None = Field(default=None, max_length=191)
     slug: str | None = Field(default=None, max_length=191)
-    status: str | None = Field(default="STATUS_PENDING", max_length=191)
+    status: str | None = Field(default="PENDING", max_length=191)
     origin: str | None = Field(default="CSS & MUNICIPALITY", max_length=191)
     reference_css: str | None = Field(default=None, max_length=191)
     customer: str | None = Field(default=None, max_length=191)

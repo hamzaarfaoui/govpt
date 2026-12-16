@@ -43,6 +43,24 @@ class PropertyRepository(BaseRepository[Property]):
             candidate = f"{base_slug}-{counter}"
         return candidate
 
+    def get_location_ids(
+        self,
+        property_id: int,
+        model_type: str = "App\\Models\\Property",
+    ) -> list[int]:
+        rows = self.db.execute(
+            text(
+                """
+                SELECT location_id
+                FROM model_allowed_locations
+                WHERE model_type = :model_type AND model_id = :property_id
+                ORDER BY location_id ASC
+                """
+            ),
+            {"model_type": model_type, "property_id": property_id},
+        ).fetchall()
+        return [int(r.location_id) for r in rows]
+
     def get_contact_ids(self, property_id: int) -> list[int]:
         rows = self.db.execute(
             text(

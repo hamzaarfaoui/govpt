@@ -11,4 +11,3 @@ class RegistrationDivision(BaseModel):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     code: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
-    slug: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)

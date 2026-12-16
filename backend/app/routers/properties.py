@@ -1,8 +1,12 @@
+import io
 import json
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from fastapi.responses import FileResponse
 
 from app.controllers.properties_controller import PropertiesController
 from app.core.database import get_db
@@ -27,6 +31,25 @@ def list_registration_divisions_route(
         return [{"id": int(r.id), "name": str(r.name)} for r in rows]
     except Exception:
         return []
+
+
+@router.get("/import/template")
+def download_import_template_route(
+    current_user: User = Depends(require_permission("PERM_IMPORT_PROPERTIES")),
+):
+    _ = current_user
+    template_path = Path("app/assets/properties.xlsx")
+    if not template_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Modèle d'import introuvable",
+        )
+
+    return FileResponse(
+        path=template_path,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename="properties.xlsx",
+    )
 
 
 @router.get("")
@@ -121,7 +144,7 @@ async def import_properties_route(
     use_default_address: bool = Form(default=False),
     dry_run: bool = Form(default=False),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("PERM_SYNC_PROPERTIES")),
+    current_user: User = Depends(require_permission("PERM_IMPORT_PROPERTIES")),
 ):
     parsed_mapping: dict[str, str] | None = None
     if column_mapping:

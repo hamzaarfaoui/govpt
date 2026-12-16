@@ -61,8 +61,8 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
             )
 
     def _attach_relations(self, prop: Property) -> Property:
-        prop.location_ids = get_allowed_location_ids(
-            self.db, PROPERTY_MODEL_TYPE, prop.id
+        prop.location_ids = self.repository.get_location_ids(
+            prop.id, model_type=PROPERTY_MODEL_TYPE
         )
         prop.contact_ids = self.repository.get_contact_ids(prop.id)
         return prop
@@ -135,6 +135,7 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
             sort_by=sort_by,
             sort_desc=sort_desc,
         )
+        items = [self._attach_relations(prop) for prop in items]
         return self._format_paginated(items, total, page, per_page)
 
     def get_property_for_user(
@@ -154,9 +155,9 @@ class PropertiesController(BaseController[Property, PropertyRepository]):
         if payload.get("property_number"):
             payload["property_number"] = payload["property_number"].strip()
 
-        raw_status = (payload.get("status") or "STATUS_PENDING").strip().upper()
+        raw_status = (payload.get("status") or "PENDING").strip().upper()
         if raw_status not in ALLOWED_PROPERTY_STATUSES:
-            raw_status = "STATUS_PENDING"
+            raw_status = "PENDING"
         payload["status"] = raw_status
 
         payload["origin"] = "CSS & MUNICIPALITY"
