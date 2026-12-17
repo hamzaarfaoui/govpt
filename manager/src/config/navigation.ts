@@ -56,4 +56,10 @@ export const SIDEBAR_ITEMS: NavItem[] = [
     path: "/roles",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_ROLES],
   },
+  {
+    key: "crm",
+    label: "CRM / Suivi",
+    path: "/crm",
+    requiredPermissions: [PERMISSIONS.VIEW_MODULE_CRM],
+  },
 ];

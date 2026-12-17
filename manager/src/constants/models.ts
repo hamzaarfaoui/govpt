@@ -6,6 +6,7 @@ export const MODELS = {
   AUCTIONS: "AUCTIONS",
   PROPERTIES: "PROPERTIES",
   CONTACTS: "CONTACTS",
+  CRM: "CRM",
 } as const;
 
 export type ModelKey = (typeof MODELS)[keyof typeof MODELS];

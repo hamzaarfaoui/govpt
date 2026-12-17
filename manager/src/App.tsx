@@ -14,6 +14,7 @@ import { LocationsPage } from "./pages/LocationsPage";
 import { AuctionsPage } from "./pages/AuctionsPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { PropertiesPage } from "./pages/PropertiesPage";
+import { CrmPage } from "./pages/CrmPage";
 
 export const App: React.FC = () => {
   return (
@@ -67,6 +68,11 @@ export const App: React.FC = () => {
                 element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_PROPERTIES]} />}
               >
                 <Route path="/properties" element={<PropertiesPage />} />
+              </Route>
+              <Route
+                element={<ProtectedRoute requiredPermissions={[PERMISSIONS.VIEW_MODULE_CRM]} />}
+              >
+                <Route path="/crm" element={<CrmPage />} />
               </Route>
             </Route>
           </Route>
