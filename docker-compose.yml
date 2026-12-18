@@ -1,8 +1,10 @@
 services:
   traefik:
-    image: traefik:v3.1
+    image: traefik:v3.6
     container_name: govpt_traefik
     restart: unless-stopped
+    environment:
+      - DOCKER_API_VERSION=1.44
     ports:
       - "80:80"
       - "443:443"
@@ -27,8 +29,6 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/dumps:/dumps
-    ports:
-      - "3306:3306"
     networks:
       - govpt_net
 
@@ -49,6 +49,54 @@ services:
       - "traefik.http.services.adminer.loadbalancer.server.port=8080"
     networks:
       - govpt_net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: govpt_api
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      PROJECT_NAME: ${PROJECT_NAME}
+      API_V1_PREFIX: ${API_V1_PREFIX}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+    volumes:
+      - ./backend/app:/app/app
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.api.rule=Host(`api.govpt.localhost`)"
+      - "traefik.http.routers.api.entrypoints=websecure"
+      - "traefik.http.routers.api.tls=true"
+      - "traefik.http.services.api.loadbalancer.server.port=8000"
+    networks:
+      - govpt_net
+  manager:
+    build:
+      context: ./manager
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_NAME: ${VITE_APP_NAME:-GoVPT Manager}
+        VITE_APP_URL: ${VITE_APP_URL:-http://manager.govpt.localhost}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-https://api.govpt.localhost}
+    container_name: govpt_manager
+    restart: unless-stopped
+    networks:
+      - govpt_net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.manager.rule=Host(`manager.govpt.localhost`)"
+      - "traefik.http.routers.manager.entrypoints=websecure"
+      - "traefik.http.routers.manager.tls=true"
+      - "traefik.http.services.manager.loadbalancer.server.port=80"
 
 volumes:
   mysql_data:
