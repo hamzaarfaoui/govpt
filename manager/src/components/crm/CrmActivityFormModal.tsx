@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { crmApi } from "../../api/crm";
 import { useI18n } from "../../i18n";
 import type {
@@ -13,9 +13,16 @@ import type {
   CrmPropertyOption,
 } from "../../types/crm";
 
+export interface CrmActivityInitialContext {
+  organization_id?: number;
+  property_id?: number | null;
+  contact_id?: number | null;
+}
+
 interface CrmActivityFormModalProps {
   isOpen: boolean;
   activity: CrmActivity | null;
+  initialContext?: CrmActivityInitialContext | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -59,6 +66,7 @@ function formatPropertyLabel(p: CrmPropertyOption): string {
 export function CrmActivityFormModal({
   isOpen,
   activity,
+  initialContext,
   submitting,
   errorMessage,
   onClose,
@@ -78,11 +86,13 @@ export function CrmActivityFormModal({
   const [contacts, setContacts] = useState<CrmContactOption[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [contactFilter, setContactFilter] = useState("");
+  const [debouncedContactFilter, setDebouncedContactFilter] = useState("");
 
   // Chargées uniquement quand un encan est sélectionné
   const [properties, setProperties] = useState<CrmPropertyOption[]>([]);
   const [loadingProperties, setLoadingProperties] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
+  const [debouncedPropertyFilter, setDebouncedPropertyFilter] = useState("");
 
   // Valeurs du formulaire
   const [organizationId, setOrganizationId] = useState<number | "">("");
@@ -95,30 +105,56 @@ export function CrmActivityFormModal({
   const [nextActionAt, setNextActionAt] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const initialContactRef = useRef<number | "">("");
+  const initialPropertyRef = useRef<number | "">("");
+
+  // Debounce des filtres texte
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedContactFilter(contactFilter), 250);
+    return () => window.clearTimeout(timer);
+  }, [contactFilter]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedPropertyFilter(propertyFilter), 250);
+    return () => window.clearTimeout(timer);
+  }, [propertyFilter]);
+
   // 1. À l'ouverture : charger uniquement la liste des organisations
   useEffect(() => {
     if (!isOpen) return;
     setValidationError(null);
     setContactFilter("");
+    setDebouncedContactFilter("");
     setPropertyFilter("");
+    setDebouncedPropertyFilter("");
     setAuctions([]);
     setContacts([]);
     setProperties([]);
 
     if (activity) {
-      setOrganizationId(activity.organization_id ?? "");
-      setContactId(activity.contact_id ?? "");
+      const nextOrg = activity.organization_id ?? "";
+      const nextContact = activity.contact_id ?? "";
+      const nextProp = activity.property_id ?? "";
+      initialContactRef.current = nextContact;
+      initialPropertyRef.current = nextProp;
+      setOrganizationId(nextOrg);
+      setContactId(nextContact);
       setAuctionId("");
-      setPropertyId(activity.property_id ?? "");
+      setPropertyId(nextProp);
       setActivityType((activity.activity_type as CrmActivityType) || "NOTE");
       setPipelineStage((activity.pipeline_stage as CrmPipelineStage) || "NEW");
       setSummary(activity.summary ?? "");
       setNextActionAt(activity.next_action_at ? activity.next_action_at.slice(0, 16) : "");
     } else {
-      setOrganizationId("");
-      setContactId("");
+      const nextOrg = initialContext?.organization_id ?? "";
+      const nextContact = initialContext?.contact_id ?? "";
+      const nextProp = initialContext?.property_id ?? "";
+      initialContactRef.current = nextContact;
+      initialPropertyRef.current = nextProp;
+      setOrganizationId(nextOrg);
+      setContactId(nextContact);
       setAuctionId("");
-      setPropertyId("");
+      setPropertyId(nextProp);
       setActivityType("NOTE");
       setPipelineStage("NEW");
       setSummary("");
@@ -139,19 +175,17 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activity]);
+  }, [isOpen, activity, initialContext]);
 
-  // 2. Quand une organisation est sélectionnée : charger auctions et contacts (limit 10)
+  // 2. Quand une organisation est sélectionnée : charger auctions (sans relations)
   useEffect(() => {
     if (!isOpen || organizationId === "") {
       setAuctions([]);
-      setContacts([]);
       return;
     }
 
     let cancelled = false;
     setLoadingAuctions(true);
-    setLoadingContacts(true);
 
     crmApi
       .listAuctionsByOrganization(Number(organizationId))
@@ -162,10 +196,32 @@ export function CrmActivityFormModal({
         if (!cancelled) setLoadingAuctions(false);
       });
 
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, organizationId]);
+
+  // 2b. Charger les contacts de l'organisation (limit 10, filtrables côté serveur + local)
+  useEffect(() => {
+    if (!isOpen || organizationId === "") {
+      setContacts([]);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingContacts(true);
+
     crmApi
-      .listContactsByOrganization(Number(organizationId), "", 10)
+      .listContactsByOrganization(Number(organizationId), debouncedContactFilter, 10)
       .then((list) => {
-        if (!cancelled) setContacts(list);
+        if (cancelled) return;
+        setContacts(list);
+        if (
+          initialContactRef.current !== "" &&
+          !list.some((c) => c.id === initialContactRef.current)
+        ) {
+          setContactId("");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingContacts(false);
@@ -174,9 +230,9 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, organizationId]);
+  }, [isOpen, organizationId, debouncedContactFilter]);
 
-  // 3. Quand un encan est sélectionné : charger properties (limit 10)
+  // 3. Quand un encan est sélectionné : charger properties (limit 10, filtrables côté serveur + local)
   useEffect(() => {
     if (!isOpen || auctionId === "") {
       setProperties([]);
@@ -187,9 +243,16 @@ export function CrmActivityFormModal({
     setLoadingProperties(true);
 
     crmApi
-      .listPropertiesByAuction(Number(auctionId), "", 10)
+      .listPropertiesByAuction(Number(auctionId), debouncedPropertyFilter, 10)
       .then((list) => {
-        if (!cancelled) setProperties(list);
+        if (cancelled) return;
+        setProperties(list);
+        if (
+          initialPropertyRef.current !== "" &&
+          !list.some((p) => p.id === initialPropertyRef.current)
+        ) {
+          setPropertyId("");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingProperties(false);
@@ -198,67 +261,71 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, auctionId]);
+  }, [isOpen, auctionId, debouncedPropertyFilter]);
 
-  // Filtrage local instantané des 10 contacts chargés sur les champs demandés
   const visibleContacts = useMemo(() => {
     const q = contactFilter.trim().toLowerCase();
-    if (!q) return contacts.slice(0, 10);
-    return contacts
-      .filter((c) => {
-        const hay = [
-          c.company_name,
-          c.first_name,
-          c.last_name,
-          c.adress,
-          c.city,
-          c.state,
-          c.zipcode,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return hay.includes(q);
-      })
-      .slice(0, 10);
+    const base = !q
+      ? contacts
+      : contacts.filter((c) => {
+          const hay = [
+            c.company_name,
+            c.first_name,
+            c.last_name,
+            c.adress,
+            c.city,
+            c.state,
+            c.zipcode,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+    return base.slice(0, 10);
   }, [contacts, contactFilter]);
 
-  // Filtrage local instantané des 10 propriétés chargées sur les champs demandés
   const visibleProperties = useMemo(() => {
     const q = propertyFilter.trim().toLowerCase();
-    if (!q) return properties.slice(0, 10);
-    return properties
-      .filter((p) => {
-        const hay = [
-          p.property_number !== null && p.property_number !== undefined
-            ? String(p.property_number)
-            : null,
-          p.adress,
-          p.city,
-          p.state,
-          p.zipcode,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return hay.includes(q);
-      })
-      .slice(0, 10);
+    const base = !q
+      ? properties
+      : properties.filter((p) => {
+          const hay = [
+            p.property_number !== null && p.property_number !== undefined
+              ? String(p.property_number)
+              : null,
+            p.adress,
+            p.city,
+            p.state,
+            p.zipcode,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+    return base.slice(0, 10);
   }, [properties, propertyFilter]);
 
   function handleOrganizationChange(nextOrg: number | "") {
+    initialContactRef.current = "";
+    initialPropertyRef.current = "";
     setOrganizationId(nextOrg);
     setAuctionId("");
     setContactId("");
     setPropertyId("");
     setContactFilter("");
+    setDebouncedContactFilter("");
     setPropertyFilter("");
+    setDebouncedPropertyFilter("");
   }
 
   function handleAuctionChange(nextAuction: number | "") {
+    initialPropertyRef.current = "";
     setAuctionId(nextAuction);
     setPropertyId("");
     setPropertyFilter("");
+    setDebouncedPropertyFilter("");
   }
 
   if (!isOpen) return null;

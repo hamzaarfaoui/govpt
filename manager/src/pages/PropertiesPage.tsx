@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { crmApi } from "../api/crm";
 import { useAuth } from "../auth/AuthContext";
 import { auctionsApi } from "../api/auctions";
 import { contactsApi } from "../api/contacts";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
 import { propertiesApi } from "../api/properties";
+import {
+  CrmActivityFormModal,
+  type CrmActivityInitialContext,
+} from "../components/crm/CrmActivityFormModal";
 import { PropertyFormModal } from "../components/properties/PropertyFormModal";
 import { PropertyImportModal } from "../components/properties/PropertyImportModal";
+import { PropertyViewModal } from "../components/properties/PropertyViewModal";
 import { useI18n } from "../i18n";
 import type { AuctionItem } from "../types/auction";
 import type { ContactItem } from "../types/contact";
+import type {
+  CrmActivity,
+  CrmActivityCreatePayload,
+  CrmActivityUpdatePayload,
+} from "../types/crm";
 import type { LocationItem } from "../types/location";
 import type { OrganizationItem } from "../types/organization";
 import {
@@ -20,6 +31,14 @@ import {
   type PropertyUpdatePayload,
   type RegistrationDivisionOption,
 } from "../types/property";
+
+interface CrmModalState {
+  open: boolean;
+  activity: CrmActivity | null;
+  initialContext?: CrmActivityInitialContext | null;
+  submitting: boolean;
+  error: string | null;
+}
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === "object") {
@@ -72,11 +91,21 @@ export function PropertiesPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [viewingProperty, setViewingProperty] = useState<PropertyItem | null>(null);
   const [editingProperty, setEditingProperty] = useState<PropertyItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const [crmRefreshToken, setCrmRefreshToken] = useState(0);
+  const [crmModal, setCrmModal] = useState<CrmModalState>({
+    open: false,
+    activity: null,
+    initialContext: null,
+    submitting: false,
+    error: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +207,11 @@ export function PropertiesPage() {
     setModalOpen(true);
   }
 
+  function openViewModal(prop: PropertyItem) {
+    setActionNotice(null);
+    setViewingProperty(prop);
+  }
+
   async function openEditModal(prop: PropertyItem) {
     setModalError(null);
     setActionNotice(null);
@@ -187,14 +221,22 @@ export function PropertiesPage() {
     const orgId = Number(prop.organization_id);
     if (orgId) {
       contactsApi
-        .list({ page: 1, per_page: 100, organization_id: orgId } as Parameters<typeof contactsApi.list>[0])
+        .list({
+          page: 1,
+          per_page: 100,
+          organization_id: orgId,
+        } as Parameters<typeof contactsApi.list>[0])
         .then((res) => {
           setContacts((prev) => mergeById(prev, res.items ?? []));
         })
         .catch(() => {});
 
       locationsApi
-        .list({ page: 1, per_page: 100, organization_id: orgId } as Parameters<typeof locationsApi.list>[0])
+        .list({
+          page: 1,
+          per_page: 100,
+          organization_id: orgId,
+        } as Parameters<typeof locationsApi.list>[0])
         .then((res) => {
           setLocations((prev) => mergeById(prev, res.items ?? []));
         })
@@ -255,6 +297,51 @@ export function PropertiesPage() {
       setPageError(extractErrorMessage(err, "Impossible de supprimer cette propriété."));
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  function handleOpenCreateCrmActivity(ctx: CrmActivityInitialContext) {
+    setCrmModal({
+      open: true,
+      activity: null,
+      initialContext: ctx,
+      submitting: false,
+      error: null,
+    });
+  }
+
+  function handleCloseCrmModal() {
+    if (crmModal.submitting) return;
+    setCrmModal((prev) => ({ ...prev, open: false, error: null }));
+  }
+
+  async function handleCrmSubmit(
+    payload: CrmActivityCreatePayload | CrmActivityUpdatePayload,
+    activityId?: number
+  ) {
+    setCrmModal((prev) => ({ ...prev, submitting: true, error: null }));
+    try {
+      if (activityId !== undefined) {
+        await crmApi.update(activityId, payload as CrmActivityUpdatePayload);
+        setActionNotice(`Activité CRM #${activityId} mise à jour.`);
+      } else {
+        await crmApi.create(payload as CrmActivityCreatePayload);
+        setActionNotice("Activité CRM créée.");
+      }
+      setCrmRefreshToken((n) => n + 1);
+      setCrmModal({
+        open: false,
+        activity: null,
+        initialContext: null,
+        submitting: false,
+        error: null,
+      });
+    } catch (err) {
+      setCrmModal((prev) => ({
+        ...prev,
+        submitting: false,
+        error: extractErrorMessage(err, "Erreur lors de l'enregistrement de l'activité CRM."),
+      }));
     }
   }
 
@@ -435,6 +522,14 @@ export function PropertiesPage() {
                       <button
                         type="button"
                         className="btn-secondary"
+                        onClick={() => openViewModal(prop)}
+                        disabled={deletingId === prop.id}
+                      >
+                        Voir / Fiche
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
                         onClick={() => openEditModal(prop)}
                         disabled={deletingId === prop.id}
                       >
@@ -489,6 +584,17 @@ export function PropertiesPage() {
         </div>
       )}
 
+      <PropertyViewModal
+        isOpen={viewingProperty !== null}
+        property={viewingProperty}
+        organizations={organizations}
+        auctions={auctions}
+        locations={locations}
+        crmRefreshToken={crmRefreshToken}
+        onClose={() => setViewingProperty(null)}
+        onOpenCreateActivity={handleOpenCreateCrmActivity}
+      />
+
       <PropertyFormModal
         isOpen={modalOpen}
         property={editingProperty}
@@ -512,6 +618,16 @@ export function PropertiesPage() {
           setActionNotice("Import des propriétés confirmé.");
           await fetchProperties(1);
         }}
+      />
+
+      <CrmActivityFormModal
+        isOpen={crmModal.open}
+        activity={crmModal.activity}
+        initialContext={crmModal.initialContext}
+        submitting={crmModal.submitting}
+        errorMessage={crmModal.error}
+        onClose={handleCloseCrmModal}
+        onSubmit={handleCrmSubmit}
       />
     </div>
   );

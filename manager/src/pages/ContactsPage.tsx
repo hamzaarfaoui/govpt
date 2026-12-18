@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { crmApi } from "../api/crm";
 import { contactsApi } from "../api/contacts";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
 import { ContactFormModal } from "../components/contacts/ContactFormModal";
+import { ContactViewModal } from "../components/contacts/ContactViewModal";
+import {
+  CrmActivityFormModal,
+  type CrmActivityInitialContext,
+} from "../components/crm/CrmActivityFormModal";
 import { useI18n } from "../i18n";
 import type {
   ContactCreatePayload,
@@ -10,8 +16,21 @@ import type {
   ContactUpdatePayload,
   PaginationMeta,
 } from "../types/contact";
+import type {
+  CrmActivity,
+  CrmActivityCreatePayload,
+  CrmActivityUpdatePayload,
+} from "../types/crm";
 import type { LocationItem } from "../types/location";
 import type { OrganizationItem } from "../types/organization";
+
+interface CrmModalState {
+  open: boolean;
+  activity: CrmActivity | null;
+  initialContext?: CrmActivityInitialContext | null;
+  submitting: boolean;
+  error: string | null;
+}
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === "object") {
@@ -57,11 +76,21 @@ export function ContactsPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [viewingContact, setViewingContact] = useState<ContactItem | null>(null);
   const [editingContact, setEditingContact] = useState<ContactItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const [crmRefreshToken, setCrmRefreshToken] = useState(0);
+  const [crmModal, setCrmModal] = useState<CrmModalState>({
+    open: false,
+    activity: null,
+    initialContext: null,
+    submitting: false,
+    error: null,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -137,6 +166,11 @@ export function ContactsPage() {
     setModalOpen(true);
   }
 
+  function openViewModal(contact: ContactItem) {
+    setActionNotice(null);
+    setViewingContact(contact);
+  }
+
   async function openEditModal(contact: ContactItem) {
     setModalError(null);
     setActionNotice(null);
@@ -199,6 +233,51 @@ export function ContactsPage() {
       setPageError(extractErrorMessage(err, "Impossible de supprimer ce contact."));
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  function handleOpenCreateCrmActivity(ctx: CrmActivityInitialContext) {
+    setCrmModal({
+      open: true,
+      activity: null,
+      initialContext: ctx,
+      submitting: false,
+      error: null,
+    });
+  }
+
+  function handleCloseCrmModal() {
+    if (crmModal.submitting) return;
+    setCrmModal((prev) => ({ ...prev, open: false, error: null }));
+  }
+
+  async function handleCrmSubmit(
+    payload: CrmActivityCreatePayload | CrmActivityUpdatePayload,
+    activityId?: number
+  ) {
+    setCrmModal((prev) => ({ ...prev, submitting: true, error: null }));
+    try {
+      if (activityId !== undefined) {
+        await crmApi.update(activityId, payload as CrmActivityUpdatePayload);
+        setActionNotice(`Activité CRM #${activityId} mise à jour.`);
+      } else {
+        await crmApi.create(payload as CrmActivityCreatePayload);
+        setActionNotice("Activité CRM créée.");
+      }
+      setCrmRefreshToken((n) => n + 1);
+      setCrmModal({
+        open: false,
+        activity: null,
+        initialContext: null,
+        submitting: false,
+        error: null,
+      });
+    } catch (err) {
+      setCrmModal((prev) => ({
+        ...prev,
+        submitting: false,
+        error: extractErrorMessage(err, "Erreur lors de l'enregistrement de l'activité CRM."),
+      }));
     }
   }
 
@@ -374,6 +453,14 @@ export function ContactsPage() {
                       <button
                         type="button"
                         className="btn-secondary"
+                        onClick={() => openViewModal(contact)}
+                        disabled={deletingId === contact.id}
+                      >
+                        Voir / Fiche
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
                         onClick={() => openEditModal(contact)}
                         disabled={deletingId === contact.id}
                       >
@@ -428,6 +515,14 @@ export function ContactsPage() {
         </div>
       )}
 
+      <ContactViewModal
+        isOpen={viewingContact !== null}
+        contact={viewingContact}
+        crmRefreshToken={crmRefreshToken}
+        onClose={() => setViewingContact(null)}
+        onOpenCreateActivity={handleOpenCreateCrmActivity}
+      />
+
       <ContactFormModal
         isOpen={modalOpen}
         contact={editingContact}
@@ -437,6 +532,16 @@ export function ContactsPage() {
         errorMessage={modalError}
         onClose={closeModal}
         onSubmit={handleModalSubmit}
+      />
+
+      <CrmActivityFormModal
+        isOpen={crmModal.open}
+        activity={crmModal.activity}
+        initialContext={crmModal.initialContext}
+        submitting={crmModal.submitting}
+        errorMessage={crmModal.error}
+        onClose={handleCloseCrmModal}
+        onSubmit={handleCrmSubmit}
       />
     </div>
   );
