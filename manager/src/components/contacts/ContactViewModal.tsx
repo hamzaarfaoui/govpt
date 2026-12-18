@@ -17,11 +17,14 @@ export interface ContactSummary {
 interface PropertyRow {
   id: number;
   property_number?: string | number | null;
+  address?: string | null;
   adress?: string | null;
   city?: string | null;
   state?: string | null;
   zipcode?: string | null;
   country?: string | null;
+  contact_id?: number | null;
+  contact_ids?: number[] | null;
 }
 
 interface ContactViewModalProps {
@@ -37,6 +40,18 @@ interface ContactViewModalProps {
 }
 
 type ContactTab = "details" | "crm" | "properties";
+
+function isPropertyLinkedToContact(prop: PropertyRow, contactId: number): boolean {
+  const targetId = Number(contactId);
+  if (Array.isArray(prop.contact_ids)) {
+    return prop.contact_ids.some((id) => Number(id) === targetId);
+  }
+  if (prop.contact_id !== undefined && prop.contact_id !== null) {
+    return Number(prop.contact_id) === targetId;
+  }
+  // Si l'API ne renvoie ni contact_ids ni contact_id, on ne peut pas prouver la liaison
+  return false;
+}
 
 export function ContactViewModal({
   isOpen,
@@ -74,12 +89,13 @@ export function ContactViewModal({
     setPropsError(null);
 
     apiRequest<PropertyRow[] | { items?: PropertyRow[] }>(
-      `/properties?organization_id=${contact.organization_id}&contact_id=${contact.id}&page=1&per_page=10`
+      `/properties?organization_id=${contact.organization_id}&contact_id=${contact.id}&page=1&per_page=100`
     )
       .then((res) => {
         if (cancelled) return;
         const rows = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
-        setProperties(rows);
+        const linkedOnly = rows.filter((p) => isPropertyLinkedToContact(p, contact.id));
+        setProperties(linkedOnly);
         propertiesLoadedForContactRef.current = contact.id;
       })
       .catch((err) => {
@@ -114,7 +130,7 @@ export function ContactViewModal({
             p.property_number !== undefined && p.property_number !== null
               ? String(p.property_number)
               : null,
-            p.adress,
+            p.address ?? p.adress,
             p.city,
             p.zipcode,
           ]
@@ -154,7 +170,7 @@ export function ContactViewModal({
             [
               { id: "details", label: "Détails" },
               { id: "crm", label: "Activités CRM" },
-              { id: "properties", label: "Propriétés" },
+              { id: "properties", label: `Propriétés` },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id;
@@ -230,13 +246,13 @@ export function ContactViewModal({
                     </tr>
                   ) : filteredProperties.length === 0 ? (
                     <tr>
-                      <td colSpan={5}>{t("CRM.NO_RESULTS")}</td>
+                      <td colSpan={5}>Aucune propriété liée à ce contact.</td>
                     </tr>
                   ) : (
                     filteredProperties.map((prop) => (
                       <tr key={prop.id}>
                         <td>{prop.property_number ?? `#${prop.id}`}</td>
-                        <td>{prop.adress || "—"}</td>
+                        <td>{prop.address ?? prop.adress ?? "—"}</td>
                         <td>{prop.city || "—"}</td>
                         <td>{prop.zipcode || "—"}</td>
                         <td>{prop.country || "—"}</td>
