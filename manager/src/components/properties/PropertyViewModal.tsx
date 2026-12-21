@@ -362,7 +362,7 @@ export function PropertyViewModal({
             [
               { id: "details", label: "Détails" },
               { id: "crm", label: "Activités CRM" },
-              { id: "owners", label: `Propriétaires (${ownersCount})` },
+              { id: "owners", label: `Propriétaires` },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id;
