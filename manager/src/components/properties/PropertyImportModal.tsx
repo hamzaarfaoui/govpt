@@ -13,6 +13,12 @@ interface PropertyImportModalProps {
   onImported: () => Promise<void> | void;
 }
 
+function escapeCsvCell(value: unknown): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 export function PropertyImportModal({
   isOpen,
   organizations,
@@ -50,6 +56,20 @@ export function PropertyImportModal({
     return auctions.filter((a) => a.organization_id === Number(organizationId));
   }, [auctions, organizationId]);
 
+  const detectedMapping = useMemo(() => {
+    const raw = previewResult?.meta?.column_mapping;
+    if (!raw || typeof raw !== "object") return [] as Array<[string, string]>;
+    return Object.entries(raw as Record<string, unknown>).map(([k, v]) => [
+      String(k),
+      String(v ?? ""),
+    ]);
+  }, [previewResult]);
+
+  const rowsRead = useMemo(() => {
+    const raw = previewResult?.meta?.rows_read;
+    return typeof raw === "number" ? raw : null;
+  }, [previewResult]);
+
   if (!isOpen) return null;
 
   function handleOrganizationChange(nextOrg: number | "") {
@@ -75,6 +95,28 @@ export function PropertyImportModal({
     } finally {
       setDownloadingTemplate(false);
     }
+  }
+
+  function handleDownloadErrorReportCsv() {
+    const errors = previewResult?.errors ?? [];
+    if (errors.length === 0) return;
+
+    const lines = [
+      ["ligne_ou_source", "erreur"].map(escapeCsvCell).join(";"),
+      ...errors.map((err) => [err.name, err.error].map(escapeCsvCell).join(";")),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const baseName = (selectedFile?.name || "import_proprietes").replace(/\.[^.]+$/, "");
+    link.href = url;
+    link.download = `rapport_erreurs_${baseName}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function handleDryRunImport(e: FormEvent) {
@@ -187,7 +229,7 @@ export function PropertyImportModal({
                   handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
                 }
               >
-                <option value="">-- Depuis l&apos;encan --</option>
+                <option value="">-- Séléctionner une organization --</option>
                 {organizations.map((org) => (
                   <option key={org.id} value={org.id}>
                     {org.name}
@@ -243,7 +285,7 @@ export function PropertyImportModal({
                 {t("COMMON.CANCEL")}
               </button>
               <button type="submit" className="btn-primary" disabled={busy}>
-                {loadingDryRun ? t("COMMON.LOADING") : "Importer"}
+                {loadingDryRun ? t("COMMON.LOADING") : "Simuler l'import"}
               </button>
             </div>
           )}
@@ -251,8 +293,30 @@ export function PropertyImportModal({
 
         {previewResult && (
           <div style={{ marginTop: "1rem" }}>
-            <div style={{ fontWeight: 600, marginBottom: "0.5rem", fontSize: "0.9rem" }}>
-              Aperçu de l&apos;import (simulation)
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.75rem",
+                flexWrap: "wrap",
+                marginBottom: "0.5rem",
+              }}
+            >
+              <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                Aperçu de l&apos;import
+                {rowsRead !== null ? ` • ${rowsRead} ligne${rowsRead > 1 ? "s" : ""} analysée${rowsRead > 1 ? "s" : ""}` : ""}
+              </div>
+              {previewResult.errors && previewResult.errors.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={handleDownloadErrorReportCsv}
+                  disabled={busy}
+                >
+                  Télécharger le rapport d&apos;erreurs (CSV)
+                </button>
+              )}
             </div>
 
             <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -280,6 +344,37 @@ export function PropertyImportModal({
               </tbody>
             </table>
 
+            {detectedMapping.length > 0 && (
+              <details
+                style={{
+                  marginTop: "0.75rem",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "0.5rem",
+                  padding: "0.5rem 0.75rem",
+                  backgroundColor: "#f8fafc",
+                }}
+              >
+                <summary style={{ cursor: "pointer", fontSize: "0.85rem", fontWeight: 600 }}>
+                  Mapping des colonnes détecté ({detectedMapping.length})
+                </summary>
+                <div
+                  style={{
+                    marginTop: "0.5rem",
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                    gap: "0.35rem 0.75rem",
+                    fontSize: "0.8rem",
+                  }}
+                >
+                  {detectedMapping.map(([sourceCol, targetCol]) => (
+                    <div key={`${sourceCol}->${targetCol}`}>
+                      <code>{sourceCol}</code> → <strong>{targetCol}</strong>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+
             {previewResult.errors && previewResult.errors.length > 0 && (
               <div style={{ marginTop: "0.75rem" }}>
                 <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#b91c1c" }}>
@@ -305,7 +400,7 @@ export function PropertyImportModal({
                 onClick={handleConfirmImport}
                 disabled={busy}
               >
-                {confirming ? t("COMMON.LOADING") : "Confirmer"}
+                {confirming ? t("COMMON.LOADING") : "Confirmer l'import"}
               </button>
             </div>
           </div>

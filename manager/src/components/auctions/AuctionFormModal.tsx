@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useI18n } from "../../i18n";
-import { AUCTION_TYPE_OPTIONS,AUCTION_OBJECT_TYPE_OPTIONS } from "../../types/auction";
+import { AUCTION_TYPE_OPTIONS, AUCTION_OBJECT_TYPE_OPTIONS } from "../../types/auction";
 import type {
   AuctionCreatePayload,
   AuctionItem,
@@ -179,19 +179,19 @@ export function AuctionFormModal({
     const endTs = new Date(endAt).getTime();
 
     if (Number.isNaN(startTs) || Number.isNaN(endTs)) {
-      return "Les dates de début et de fin sont requises.";
+      return t("AUCTION.ERROR_DATES_REQUIRED");
     }
 
     if (preOpeningAt.trim()) {
       const preOpenTs = new Date(preOpeningAt).getTime();
       if (Number.isNaN(preOpenTs)) {
-        return "La date de pré-ouverture est invalide.";
+        return t("AUCTION.ERROR_PRE_OPENING_INVALID");
       }
       if (!(preOpenTs < startTs && startTs < endTs)) {
-        return "Ordre requis : Pré-ouverture < Date de début < Date de début.";
+        return t("AUCTION.ERROR_SCHEDULE_ORDER");
       }
     } else if (!(startTs < endTs)) {
-      return "La date de fin doit être strictement postérieure à la date de début.";
+      return t("AUCTION.ERROR_END_BEFORE_START");
     }
 
     return null;
@@ -202,7 +202,7 @@ export function AuctionFormModal({
     setValidationError(null);
 
     if (organizationId === "") {
-      setValidationError("Veuillez sélectionner une organisation.");
+      setValidationError(t("AUCTION.ERROR_ORG_REQUIRED"));
       return;
     }
 
@@ -267,9 +267,7 @@ export function AuctionFormModal({
       <div className="modal-card" style={{ maxWidth: "760px" }}>
         <div className="modal-header">
           <h2 className="panel-title">
-            {isEdit
-              ? `${t("AUCTION.EDIT")} #${auction?.id}`
-              : t("AUCTION.NEW")}
+            {isEdit ? `${t("AUCTION.EDIT")} #${auction?.id}` : t("AUCTION.NEW")}
           </h2>
           <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
             {t("COMMON.CLOSE")}
@@ -329,58 +327,58 @@ export function AuctionFormModal({
 
           <div className="form-grid-2">
             <div className="form-group">
-            <label className="form-label" htmlFor="auc-type">
-                Type d&apos;enchère *
-            </label>
-            <select
+              <label className="form-label" htmlFor="auc-type">
+                {t("AUCTION.AUCTION_TYPE")} *
+              </label>
+              <select
                 id="auc-type"
                 className="form-input"
                 required
                 value={auctionType}
                 onChange={(e) => setAuctionType(e.target.value)}
-            >
-                <option value="">-- Sélectionner le type d&apos;enchère --</option>
+              >
+                <option value="">{t("AUCTION.SELECT_AUCTION_TYPE")}</option>
                 {AUCTION_TYPE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                  <option key={opt.value} value={opt.value}>
                     {opt.label}
-                </option>
+                  </option>
                 ))}
                 {auctionType &&
-                !AUCTION_TYPE_OPTIONS.some((opt) => opt.value === auctionType) && (
+                  !AUCTION_TYPE_OPTIONS.some((opt) => opt.value === auctionType) && (
                     <option value={auctionType}>{auctionType}</option>
-                )}
-            </select>
+                  )}
+              </select>
             </div>
 
             <div className="form-group">
-                <label className="form-label" htmlFor="auc-object-type">
-                    Type d&apos;objet *
-                </label>
-                <select
-                    id="auc-object-type"
-                    className="form-input"
-                    required
-                    value={objectType}
-                    onChange={(e) => setObjectType(e.target.value)}
-                >
-                    <option value="">-- Sélectionner le type d&apos;objet --</option>
-                    {AUCTION_OBJECT_TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                    </option>
-                    ))}
-                    {objectType &&
-                    !AUCTION_OBJECT_TYPE_OPTIONS.some((opt) => opt.value === objectType) && (
-                        <option value={objectType}>{objectType}</option>
-                    )}
-                </select>
+              <label className="form-label" htmlFor="auc-object-type">
+                {t("AUCTION.OBJECT_TYPE")} *
+              </label>
+              <select
+                id="auc-object-type"
+                className="form-input"
+                required
+                value={objectType}
+                onChange={(e) => setObjectType(e.target.value)}
+              >
+                <option value="">{t("AUCTION.SELECT_OBJECT_TYPE")}</option>
+                {AUCTION_OBJECT_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                {objectType &&
+                  !AUCTION_OBJECT_TYPE_OPTIONS.some((opt) => opt.value === objectType) && (
+                    <option value={objectType}>{objectType}</option>
+                  )}
+              </select>
             </div>
           </div>
 
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="auc-slug">
-                Slug
+                {t("AUCTION.SLUG")}
               </label>
               <input
                 id="auc-slug"
@@ -394,7 +392,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-place">
-                Lieu
+                {t("AUCTION.PLACE")}
               </label>
               <input
                 id="auc-place"
@@ -409,7 +407,7 @@ export function AuctionFormModal({
 
           <div className="form-group">
             <label className="form-label" htmlFor="auc-excerpt">
-              Description / Extrait
+              {t("AUCTION.EXCERPT")}
             </label>
             <textarea
               id="auc-excerpt"
@@ -432,7 +430,7 @@ export function AuctionFormModal({
             <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="auc-pre-open">
-                  Pré-ouverture
+                  {t("AUCTION.PRE_OPENING")}
                 </label>
                 <input
                   id="auc-pre-open"
@@ -445,7 +443,7 @@ export function AuctionFormModal({
 
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="auc-start">
-                  Début *
+                  {t("AUCTION.START")} *
                 </label>
                 <input
                   id="auc-start"
@@ -459,7 +457,7 @@ export function AuctionFormModal({
 
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="auc-end">
-                  Fin *
+                  {t("AUCTION.END")} *
                 </label>
                 <input
                   id="auc-end"
@@ -476,7 +474,7 @@ export function AuctionFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="auc-extension">
-                Extension (sec)
+                {t("AUCTION.EXTENSION_SECONDS")}
               </label>
               <input
                 id="auc-extension"
@@ -489,7 +487,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-delay">
-                Délai
+                {t("AUCTION.DELAY")}
               </label>
               <input
                 id="auc-delay"
@@ -502,7 +500,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-delay-props">
-                Délai entre propriétés
+                {t("AUCTION.DELAY_BETWEEN_PROPERTIES")}
               </label>
               <input
                 id="auc-delay-props"
@@ -517,7 +515,7 @@ export function AuctionFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="auc-city">
-                Ville
+                {t("AUCTION.CITY")}
               </label>
               <input
                 id="auc-city"
@@ -531,7 +529,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-country">
-                Pays
+                {t("AUCTION.COUNTRY")}
               </label>
               <input
                 id="auc-country"
@@ -547,7 +545,7 @@ export function AuctionFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="auc-address">
-                Adresse
+                {t("AUCTION.ADDRESS")}
               </label>
               <input
                 id="auc-address"
@@ -561,7 +559,7 @@ export function AuctionFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="auc-advance">
-                Paiement d&apos;avance
+                {t("AUCTION.ADVANCE_PAYMENT")}
               </label>
               <input
                 id="auc-advance"
@@ -582,7 +580,7 @@ export function AuctionFormModal({
                   checked={activatedTimer}
                   onChange={(e) => setActivatedTimer(e.target.checked)}
                 />
-                <span>Timer activé</span>
+                <span>{t("AUCTION.ACTIVATED_TIMER")}</span>
               </label>
             </div>
 
@@ -593,7 +591,7 @@ export function AuctionFormModal({
                   checked={depositRequiredToBetOnline}
                   onChange={(e) => setDepositRequiredToBetOnline(e.target.checked)}
                 />
-                <span>Dépôt requis en ligne</span>
+                <span>{t("AUCTION.DEPOSIT_REQUIRED_ONLINE")}</span>
               </label>
             </div>
 
@@ -604,7 +602,7 @@ export function AuctionFormModal({
                   checked={isStartingAmountAutomatic}
                   onChange={(e) => setIsStartingAmountAutomatic(e.target.checked)}
                 />
-                <span>Mise de départ auto</span>
+                <span>{t("AUCTION.STARTING_AMOUNT_AUTOMATIC")}</span>
               </label>
             </div>
           </div>

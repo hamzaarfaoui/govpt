@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useI18n } from "../../i18n";
 import type { LocationItem } from "../../types/location";
 
 interface LocationsMultiSelectProps {
@@ -17,11 +18,13 @@ export function LocationsMultiSelect({
   onChange,
   organizationId,
   requireOrganization = true,
-  label = "Localisations autorisées",
+  label,
   disabled = false,
 }: LocationsMultiSelectProps) {
+  const { t } = useI18n();
   const [filterText, setFilterText] = useState("");
 
+  const resolvedLabel = label ?? t("LOCATION.ALLOWED_LOCATIONS");
   const hasOrganization = organizationId !== undefined && organizationId !== "";
   const normalizedSelectedIds = useMemo(
     () => selectedIds.map((id) => Number(id)),
@@ -76,6 +79,12 @@ export function LocationsMultiSelect({
     }
   }
 
+  const count = normalizedSelectedIds.length;
+  const selectedLabel =
+    count > 1
+      ? t("LOCATION.SELECTED_COUNT_PLURAL", { count })
+      : t("LOCATION.SELECTED_COUNT_SINGULAR", { count });
+
   return (
     <div className="form-group">
       <div
@@ -87,17 +96,16 @@ export function LocationsMultiSelect({
         }}
       >
         <label className="form-label" style={{ margin: 0 }}>
-          {label} ({normalizedSelectedIds.length} sélectionnée
-          {normalizedSelectedIds.length > 1 ? "s" : ""})
+          {resolvedLabel} ({selectedLabel})
         </label>
-        {normalizedSelectedIds.length > 0 && !disabled && (
+        {count > 0 && !disabled && (
           <button
             type="button"
             className="btn-secondary"
             style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem" }}
             onClick={() => onChange([])}
           >
-            Réinitialiser
+            {t("LOCATION.RESET")}
           </button>
         )}
       </div>
@@ -113,7 +121,7 @@ export function LocationsMultiSelect({
             fontSize: "0.85rem",
           }}
         >
-          Sélectionnez d&apos;abord une organisation pour afficher ses localisations.
+          {t("LOCATION.SELECT_ORG_FIRST_LOCATIONS")}
         </div>
       ) : (
         <>
@@ -121,7 +129,7 @@ export function LocationsMultiSelect({
             type="text"
             className="form-input"
             style={{ marginBottom: "0.5rem" }}
-            placeholder="Filtrer les localisations par nom ou code..."
+            placeholder={t("LOCATION.FILTER_LOCATIONS_PLACEHOLDER")}
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             disabled={disabled}
@@ -142,7 +150,7 @@ export function LocationsMultiSelect({
           >
             {availableLocations.length === 0 ? (
               <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
-                Aucune localisation trouvée pour cette organisation.
+                {t("LOCATION.NO_LOCATIONS_FOR_ORG")}
               </span>
             ) : (
               availableLocations.map((loc) => {

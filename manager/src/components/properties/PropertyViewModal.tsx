@@ -8,6 +8,7 @@ import type { LocationItem } from "../../types/location";
 import type { OrganizationItem } from "../../types/organization";
 import type { PropertyItem } from "../../types/property";
 import { EntityCrmActivitiesTab } from "../crm/EntityCrmActivitiesTab";
+import { PropertyStatusBadge } from "./PropertyStatusBadge";
 
 interface BatchNumberItem {
   value?: string | number | null;
@@ -362,7 +363,7 @@ export function PropertyViewModal({
             [
               { id: "details", label: "Détails" },
               { id: "crm", label: "Activités CRM" },
-              { id: "owners", label: `Propriétaires (${ownersCount})` },
+              { id: "owners", label: `Propriétaires` },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id;
@@ -402,7 +403,7 @@ export function PropertyViewModal({
               }}
             >
               <div><strong>Matricule :</strong> {current.property_number ?? "—"}</div>
-              <div><strong>Statut :</strong> {current.status ?? "—"}</div>
+              <div><strong>Statut :</strong> <PropertyStatusBadge status={current.status} /></div>
               <div><strong>Origine :</strong> {current.origin ?? "—"}</div>
               <div><strong>N° d'enregistrement :</strong> {current.registration_number ?? "—"}</div>
               <div><strong>Type de propriété :</strong> {current.property_type ?? "—"}</div>

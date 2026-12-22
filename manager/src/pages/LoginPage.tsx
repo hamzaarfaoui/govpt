@@ -1,10 +1,13 @@
 import React, { type FormEvent, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { LanguageSwitcher } from "../components/common/LanguageSwitcher";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { env } from "../config/env";
+import { useI18n } from "../i18n";
 
 export const LoginPage: React.FC = () => {
+  const { t } = useI18n();
   const { login, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -32,11 +35,11 @@ export const LoginPage: React.FC = () => {
       navigate(redirectTo, { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        setError("Email ou mot de passe incorrect.");
+        setError(t("COMMON.INVALID_CREDENTIALS"));
       } else if (err instanceof ApiError && err.status === 403) {
-        setError("Votre compte n'a pas l'autorisation d'accéder au manager.");
+        setError(t("COMMON.AUTH_FORBIDDEN"));
       } else {
-        setError("Impossible de joindre le serveur d'authentification.");
+        setError(t("COMMON.AUTH_SERVER_ERROR"));
       }
     } finally {
       setSubmitting(false);
@@ -47,15 +50,22 @@ export const LoginPage: React.FC = () => {
     <div className="login-page">
       <form onSubmit={handleSubmit} className="login-card">
         <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.75rem" }}>
+            <div>
+              <h1 className="login-title">{env.appName}</h1>
+              <p className="login-subtitle">{t("COMMON.LOGIN_SUBTITLE")}</p>
+            </div>
+            <LanguageSwitcher />
+          </div>
           <h1 className="login-title">{env.appName}</h1>
-          <p className="login-subtitle">Connectez-vous pour accéder au tableau de bord</p>
+          <p className="login-subtitle">{t("COMMON.LOGIN_SUBTITLE")}</p>
         </div>
 
         {error && <div className="login-error">{error}</div>}
 
         <div className="form-group">
           <label htmlFor="email" className="form-label">
-            Adresse email
+            {t("COMMON.EMAIL")}
           </label>
           <input
             id="email"
@@ -71,7 +81,7 @@ export const LoginPage: React.FC = () => {
 
         <div className="form-group">
           <label htmlFor="password" className="form-label">
-            Mot de passe
+            {t("COMMON.PASSWORD")}
           </label>
           <input
             id="password"
@@ -86,7 +96,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <button type="submit" disabled={submitting} className="btn-primary">
-          {submitting ? "Connexion..." : "Se connecter"}
+          {submitting ? t("COMMON.SIGNING_IN") : t("COMMON.SIGN_IN")}
         </button>
       </form>
     </div>
