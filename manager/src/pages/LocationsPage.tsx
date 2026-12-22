@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
 import { LocationFormModal } from "../components/locations/LocationFormModal";
@@ -87,12 +88,12 @@ export function LocationsPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des localisations."));
+        setPageError(extractErrorMessage(err, t("LOCATION.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId]
+    [meta.per_page, search, selectedOrgId, t]
   );
 
   useEffect(() => {
@@ -150,16 +151,14 @@ export function LocationsPage() {
       setEditingLocation(null);
       await fetchLocations(meta.page);
     } catch (err) {
-      setModalError(
-        extractErrorMessage(err, "Erreur lors de l'enregistrement de la localisation.")
-      );
+      setModalError(extractErrorMessage(err, t("LOCATION.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleDeleteLocation(loc: LocationItem) {
-    if (!window.confirm(`Supprimer la localisation "${loc.name}" ?`)) return;
+    if (!window.confirm(t("LOCATION.DELETE_CONFIRM", { name: loc.name }))) return;
 
     setDeletingId(loc.id);
     setPageError(null);
@@ -167,10 +166,10 @@ export function LocationsPage() {
 
     try {
       await locationsApi.remove(loc.id);
-      setActionNotice(`Localisation "${loc.name}" supprimée.`);
+      setActionNotice(t("LOCATION.DELETE_SUCCESS", { name: loc.name }));
       await fetchLocations(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Impossible de supprimer cette localisation."));
+      setPageError(extractErrorMessage(err, t("LOCATION.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -178,7 +177,7 @@ export function LocationsPage() {
 
   function getOrganizationName(orgId: number): string {
     const found = organizations.find((o) => o.id === orgId);
-    return found ? found.name : `${t("LOCATION.ORGANIZATION")} #${orgId}`;
+    return found ? found.name : t("LOCATION.ORGANIZATION_FALLBACK", { id: orgId });
   }
 
   return (
@@ -206,7 +205,7 @@ export function LocationsPage() {
             {t("LOCATION.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des localisations ({meta.total} au total)
+            {t("LOCATION.MANAGE_LOCATIONS", { total: meta.total })}
           </p>
         </div>
 
@@ -229,7 +228,7 @@ export function LocationsPage() {
           type="text"
           className="form-input"
           style={{ flex: 1 }}
-          placeholder={`${t("COMMON.SEARCH")} (${t("LOCATION.NAME")}, code)...`}
+          placeholder={`${t("COMMON.SEARCH")} (${t("LOCATION.NAME")}, ${t("LOCATION.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
@@ -240,7 +239,7 @@ export function LocationsPage() {
           value={selectedOrgId}
           onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
         >
-          <option value="">Toutes les organisations</option>
+          <option value="">{t("LOCATION.ALL_ORGANIZATIONS")}</option>
           {organizations.map((org) => (
             <option key={org.id} value={org.id}>
               {org.name}
@@ -273,28 +272,26 @@ export function LocationsPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
               <th>{t("LOCATION.NAME")}</th>
-              <th>Code</th>
+              <th>{t("LOCATION.CODE")}</th>
               <th>{t("LOCATION.ORGANIZATION")}</th>
-              <th>Type</th>
-              <th>Extrait</th>
+              <th>{t("LOCATION.TYPE")}</th>
+              <th>{t("LOCATION.EXTRACT")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={6}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : locations.length === 0 ? (
               <tr>
-                <td colSpan={7}>Aucune localisation trouvée.</td>
+                <td colSpan={6}>{t("LOCATION.NO_RESULTS")}</td>
               </tr>
             ) : (
               locations.map((loc) => (
                 <tr key={loc.id}>
-                  <td>{loc.id}</td>
                   <td>
                     <strong>{loc.name}</strong>
                   </td>
@@ -312,7 +309,7 @@ export function LocationsPage() {
                             color: "#075985",
                           }}
                         >
-                          Municipalité
+                          {t("LOCATION.MUNICIPALITY")}
                         </span>
                       )}
                       {loc.unorganized_territory && (
@@ -325,7 +322,7 @@ export function LocationsPage() {
                             color: "#92400e",
                           }}
                         >
-                          TNO
+                          {t("LOCATION.UNORGANIZED_TERRITORY")}
                         </span>
                       )}
                       {!loc.is_municipal && !loc.unorganized_territory && "—"}
@@ -336,19 +333,23 @@ export function LocationsPage() {
                     <div style={{ display: "flex", gap: "0.4rem" }}>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-icon"
                         onClick={() => openEditModal(loc)}
                         disabled={deletingId === loc.id}
+                        title={t("COMMON.EDIT")}
+                        aria-label={t("COMMON.EDIT")}
                       >
-                        {t("COMMON.EDIT")}
+                        <Pencil size={16} />
                       </button>
                       <button
                         type="button"
-                        className="btn-danger"
+                        className="btn-danger btn-icon"
                         onClick={() => handleDeleteLocation(loc)}
                         disabled={deletingId === loc.id}
+                        title={t("COMMON.DELETE")}
+                        aria-label={t("COMMON.DELETE")}
                       >
-                        {deletingId === loc.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                        {deletingId === loc.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                       </button>
                     </div>
                   </td>
@@ -375,7 +376,7 @@ export function LocationsPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchLocations(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -386,7 +387,7 @@ export function LocationsPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchLocations(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}

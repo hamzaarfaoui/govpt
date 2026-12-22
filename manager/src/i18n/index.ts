@@ -2,23 +2,33 @@ import { useEffect, useState } from "react";
 import en from "./en";
 import fr from "./fr";
 
-export type Locale = "fr" | "en";
+export type Locale = "en" | "fr";
+export type TranslationParams = Record<string, string | number>;
 
 const MESSAGES: Record<Locale, Record<string, unknown>> = {
-  fr,
   en,
+  fr,
 };
 
 const STORAGE_KEY = "govpt_manager_locale";
+const DEFAULT_LOCALE: Locale = "en";
 
 function getInitialLocale(): Locale {
-  if (typeof window === "undefined") return "fr";
+  if (typeof window === "undefined") return DEFAULT_LOCALE;
   const saved = window.localStorage.getItem(STORAGE_KEY);
-  return saved === "en" || saved === "fr" ? saved : "fr";
+  return saved === "en" || saved === "fr" ? saved : DEFAULT_LOCALE;
 }
 
 let currentLocale: Locale = getInitialLocale();
 const listeners = new Set<(locale: Locale) => void>();
+
+function syncDocumentLang(locale: Locale): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = locale;
+  }
+}
+
+syncDocumentLang(currentLocale);
 
 function resolveKey(obj: Record<string, unknown>, path: string): string | undefined {
   const parts = path.split(".");
@@ -32,13 +42,20 @@ function resolveKey(obj: Record<string, unknown>, path: string): string | undefi
   return typeof cur === "string" ? cur : undefined;
 }
 
-export function t(key: string): string {
-  return (
+export function t(key: string, params?: TranslationParams): string {
+  let value =
     resolveKey(MESSAGES[currentLocale], key) ??
+    resolveKey(MESSAGES[DEFAULT_LOCALE], key) ??
     resolveKey(MESSAGES.fr, key) ??
-    resolveKey(MESSAGES.en, key) ??
-    key
-  );
+    key;
+
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      value = value.replaceAll(`{${k}}`, String(v));
+    }
+  }
+
+  return value;
 }
 
 export function getLocale(): Locale {
@@ -48,10 +65,15 @@ export function getLocale(): Locale {
 export function setLocale(nextLocale: Locale): void {
   if (nextLocale === currentLocale) return;
   currentLocale = nextLocale;
+  syncDocumentLang(nextLocale);
   if (typeof window !== "undefined") {
     window.localStorage.setItem(STORAGE_KEY, nextLocale);
   }
   listeners.forEach((fn) => fn(nextLocale));
+}
+
+export function toggleLocale(): void {
+  setLocale(currentLocale === "en" ? "fr" : "en");
 }
 
 export function useI18n() {
@@ -68,6 +90,7 @@ export function useI18n() {
   return {
     locale,
     setLocale,
+    toggleLocale,
     t,
   };
 }

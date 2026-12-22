@@ -153,7 +153,7 @@ export function ContactFormModal({
     setValidationError(null);
 
     if (organizationId === "") {
-      setValidationError("Veuillez sélectionner une organisation.");
+      setValidationError(t("CONTACT.ERROR_ORG_REQUIRED"));
       return;
     }
 
@@ -197,9 +197,7 @@ export function ContactFormModal({
       <div className="modal-card" style={{ maxWidth: "760px" }}>
         <div className="modal-header">
           <h2 className="panel-title">
-            {isEdit
-              ? `${t("CONTACT.EDIT")} #${contact?.id}`
-              : t("CONTACT.NEW")}
+            {isEdit ? `${t("CONTACT.EDIT")} #${contact?.id}` : t("CONTACT.NEW")}
           </h2>
           <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
             {t("COMMON.CLOSE")}
@@ -234,7 +232,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-company">
-                Entreprise
+                {t("CONTACT.COMPANY")}
               </label>
               <input
                 id="cnt-company"
@@ -259,7 +257,7 @@ export function ContactFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-title">
-                Titre / Civilité
+                {t("CONTACT.TITLE_CIVILITY")}
               </label>
               <input
                 id="cnt-title"
@@ -273,7 +271,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-firstname">
-                Prénom
+                {t("CONTACT.FIRSTNAME")}
               </label>
               <input
                 id="cnt-firstname"
@@ -287,7 +285,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-lastname">
-                Nom
+                {t("CONTACT.LASTNAME")}
               </label>
               <input
                 id="cnt-lastname"
@@ -303,7 +301,7 @@ export function ContactFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-email">
-                Courriel
+                {t("CONTACT.COURRIEL")}
               </label>
               <input
                 id="cnt-email"
@@ -316,7 +314,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-phone">
-                Téléphone
+                {t("CONTACT.PHONE")}
               </label>
               <input
                 id="cnt-phone"
@@ -330,7 +328,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-birthday">
-                Date de naissance
+                {t("CONTACT.BIRTHDAY")}
               </label>
               <input
                 id="cnt-birthday"
@@ -345,7 +343,7 @@ export function ContactFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-phone-type">
-                Type de téléphone
+                {t("CONTACT.PHONE_TYPE")}
               </label>
               <input
                 id="cnt-phone-type"
@@ -359,7 +357,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-phone-ext">
-                Poste téléphonique
+                {t("CONTACT.PHONE_EXTENSION")}
               </label>
               <input
                 id="cnt-phone-ext"
@@ -375,7 +373,7 @@ export function ContactFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-address">
-                Adresse
+                {t("CONTACT.ADDRESS")}
               </label>
               <input
                 id="cnt-address"
@@ -389,7 +387,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-city">
-                Ville
+                {t("CONTACT.CITY")}
               </label>
               <input
                 id="cnt-city"
@@ -405,7 +403,7 @@ export function ContactFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-state">
-                Province / État
+                {t("CONTACT.STATE_PROVINCE")}
               </label>
               <input
                 id="cnt-state"
@@ -419,7 +417,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-zipcode">
-                Code postal
+                {t("CONTACT.ZIPCODE")}
               </label>
               <input
                 id="cnt-zipcode"
@@ -433,7 +431,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-country">
-                Pays
+                {t("CONTACT.COUNTRY")}
               </label>
               <input
                 id="cnt-country"
@@ -449,7 +447,7 @@ export function ContactFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-label-id">
-                ID Étiquette
+                {t("CONTACT.LABEL_ID")}
               </label>
               <input
                 id="cnt-label-id"
@@ -463,7 +461,7 @@ export function ContactFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-law-id">
-                ID Loi constitutive
+                {t("CONTACT.CONSTITUTIVE_LAW_ID")}
               </label>
               <input
                 id="cnt-law-id"
@@ -478,7 +476,7 @@ export function ContactFormModal({
 
           <div className="form-group">
             <label className="form-label" htmlFor="cnt-excerpt">
-              Notes / Extrait
+              {t("CONTACT.EXCERPT_NOTES")}
             </label>
             <textarea
               id="cnt-excerpt"
@@ -497,7 +495,7 @@ export function ContactFormModal({
                   checked={uncollectedTaxes}
                   onChange={(e) => setUncollectedTaxes(e.target.checked)}
                 />
-                <span>Taxes non perçues</span>
+                <span>{t("CONTACT.UNCOLLECTED_TAXES")}</span>
               </label>
             </div>
 
@@ -509,7 +507,7 @@ export function ContactFormModal({
                     checked={allowDuplicate}
                     onChange={(e) => setAllowDuplicate(e.target.checked)}
                   />
-                  <span>Forcer si doublon potentiel</span>
+                  <span>{t("CONTACT.ALLOW_DUPLICATE")}</span>
                 </label>
               </div>
             )}

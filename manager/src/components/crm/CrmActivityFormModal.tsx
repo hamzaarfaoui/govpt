@@ -75,11 +75,9 @@ export function CrmActivityFormModal({
   const { t } = useI18n();
   const isEdit = Boolean(activity);
 
-  // Uniquement organisations au départ
   const [organizations, setOrganizations] = useState<CrmOrganizationOption[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(false);
 
-  // Chargés uniquement quand une organisation est sélectionnée
   const [auctions, setAuctions] = useState<CrmAuctionOption[]>([]);
   const [loadingAuctions, setLoadingAuctions] = useState(false);
 
@@ -88,13 +86,11 @@ export function CrmActivityFormModal({
   const [contactFilter, setContactFilter] = useState("");
   const [debouncedContactFilter, setDebouncedContactFilter] = useState("");
 
-  // Chargées uniquement quand un encan est sélectionné
   const [properties, setProperties] = useState<CrmPropertyOption[]>([]);
   const [loadingProperties, setLoadingProperties] = useState(false);
   const [propertyFilter, setPropertyFilter] = useState("");
   const [debouncedPropertyFilter, setDebouncedPropertyFilter] = useState("");
 
-  // Valeurs du formulaire
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [contactId, setContactId] = useState<number | "">("");
   const [auctionId, setAuctionId] = useState<number | "">("");
@@ -108,7 +104,6 @@ export function CrmActivityFormModal({
   const initialContactRef = useRef<number | "">("");
   const initialPropertyRef = useRef<number | "">("");
 
-  // Debounce des filtres texte
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedContactFilter(contactFilter), 250);
     return () => window.clearTimeout(timer);
@@ -119,7 +114,6 @@ export function CrmActivityFormModal({
     return () => window.clearTimeout(timer);
   }, [propertyFilter]);
 
-  // 1. À l'ouverture : charger uniquement la liste des organisations
   useEffect(() => {
     if (!isOpen) return;
     setValidationError(null);
@@ -177,7 +171,6 @@ export function CrmActivityFormModal({
     };
   }, [isOpen, activity, initialContext]);
 
-  // 2. Quand une organisation est sélectionnée : charger auctions (sans relations)
   useEffect(() => {
     if (!isOpen || organizationId === "") {
       setAuctions([]);
@@ -201,7 +194,6 @@ export function CrmActivityFormModal({
     };
   }, [isOpen, organizationId]);
 
-  // 2b. Charger les contacts de l'organisation (limit 10, filtrables côté serveur + local)
   useEffect(() => {
     if (!isOpen || organizationId === "") {
       setContacts([]);
@@ -232,7 +224,6 @@ export function CrmActivityFormModal({
     };
   }, [isOpen, organizationId, debouncedContactFilter]);
 
-  // 3. Quand un encan est sélectionné : charger properties (limit 10, filtrables côté serveur + local)
   useEffect(() => {
     if (!isOpen || auctionId === "") {
       setProperties([]);
@@ -382,7 +373,6 @@ export function CrmActivityFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          {/* 1. Organisation uniquement au départ */}
           <div className="form-group">
             <label className="form-label" htmlFor="crm-org">
               {t("CRM.ORGANIZATION")} *
@@ -408,7 +398,6 @@ export function CrmActivityFormModal({
             </select>
           </div>
 
-          {/* 2. Affiché uniquement après sélection d'une organisation */}
           {organizationId !== "" && (
             <>
               <div className="form-group">
@@ -474,7 +463,6 @@ export function CrmActivityFormModal({
             </>
           )}
 
-          {/* 3. Affiché uniquement après sélection d'un encan */}
           {organizationId !== "" && auctionId !== "" && (
             <div className="form-group">
               <label className="form-label" htmlFor="crm-property">

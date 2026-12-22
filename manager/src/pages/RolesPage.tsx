@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { organizationsApi } from "../api/organizations";
 import { rolesApi } from "../api/roles";
 import { RoleFormModal } from "../components/roles/RoleFormModal";
@@ -89,12 +90,12 @@ export function RolesPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des rôles."));
+        setPageError(extractErrorMessage(err, t("ROLE.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId]
+    [meta.per_page, search, selectedOrgId, t]
   );
 
   useEffect(() => {
@@ -152,7 +153,7 @@ export function RolesPage() {
       setEditingRole(null);
       await fetchRoles(meta.page);
     } catch (err) {
-      setModalError(extractErrorMessage(err, "Erreur lors de l'enregistrement du rôle."));
+      setModalError(extractErrorMessage(err, t("ROLE.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
@@ -160,13 +161,13 @@ export function RolesPage() {
 
   async function handleDeleteRole(role: RoleItem, force = false) {
     if (role.system) {
-      setPageError(`Le rôle système '${role.name}' ne peut pas être supprimé.`);
+      setPageError(t("ROLE.SYSTEM_DELETE_FORBIDDEN", { name: role.name }));
       return;
     }
 
     const confirmMsg = force
-      ? `Forcer la suppression du rôle "${role.name}" ?`
-      : `Supprimer le rôle "${role.name}" ?`;
+      ? t("ROLE.FORCE_DELETE_CONFIRM", { name: role.name })
+      : t("ROLE.DELETE_CONFIRM", { name: role.name });
 
     if (!window.confirm(confirmMsg)) return;
 
@@ -176,13 +177,13 @@ export function RolesPage() {
 
     try {
       await rolesApi.remove(role.id, force);
-      setActionNotice(`Rôle "${role.name}" supprimé.`);
+      setActionNotice(t("ROLE.DELETE_SUCCESS", { name: role.name }));
       await fetchRoles(meta.page);
     } catch (err) {
-      const message = extractErrorMessage(err, "Impossible de supprimer ce rôle.");
+      const message = extractErrorMessage(err, t("ROLE.DELETE_ERROR"));
       if (!force && message.toLowerCase().includes("utilisateur")) {
         const retryForce = window.confirm(
-          `${message}\n\nVoulez-vous forcer la suppression (force=true) ?`
+          t("ROLE.FORCE_DELETE_RETRY", { message })
         );
         if (retryForce) {
           setDeletingId(null);
@@ -227,7 +228,7 @@ export function RolesPage() {
             {t("ROLE.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des rôles et permissions ({meta.total} au total)
+            {t("ROLE.MANAGE_ROLES", { total: meta.total })}
           </p>
         </div>
 
@@ -250,7 +251,7 @@ export function RolesPage() {
           type="text"
           className="form-input"
           style={{ flex: 1 }}
-          placeholder={`${t("COMMON.SEARCH")} (${t("ROLE.NAME")})...`}
+          placeholder={`${t("COMMON.SEARCH")} (${t("ROLE.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
@@ -261,7 +262,7 @@ export function RolesPage() {
           value={selectedOrgId}
           onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
         >
-          <option value="">Toutes les organisations</option>
+          <option value="">{t("ROLE.ALL_ORGANIZATIONS")}</option>
           {organizations.map((org) => (
             <option key={org.id} value={org.id}>
               {org.name}
@@ -294,7 +295,6 @@ export function RolesPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
               <th>{t("ROLE.NAME")}</th>
               <th>{t("ROLE.ORGANIZATION")}</th>
               <th>{t("ROLE.EXCERPT")}</th>
@@ -309,7 +309,7 @@ export function RolesPage() {
               </tr>
             ) : roles.length === 0 ? (
               <tr>
-                <td colSpan={6}>Aucun rôle trouvé.</td>
+                <td colSpan={6}>{t("ROLE.NO_RESULTS")}</td>
               </tr>
             ) : (
               roles.map((role) => {
@@ -319,7 +319,6 @@ export function RolesPage() {
 
                 return (
                   <tr key={role.id}>
-                    <td>{role.id}</td>
                     <td>
                       <strong>{role.name}</strong>
                       {role.system && (
@@ -333,7 +332,7 @@ export function RolesPage() {
                             color: "#334155",
                           }}
                         >
-                          Système
+                          {t("ROLE.SYSTEM_BADGE")}
                         </span>
                       )}
                     </td>
@@ -348,7 +347,7 @@ export function RolesPage() {
                           onClick={() => openEditModal(role)}
                           disabled={deletingId === role.id}
                         >
-                          {t("COMMON.EDIT")}
+                          <Pencil size={16} />
                         </button>
                         <button
                           type="button"
@@ -356,7 +355,7 @@ export function RolesPage() {
                           onClick={() => handleDeleteRole(role, false)}
                           disabled={Boolean(role.system) || deletingId === role.id}
                         >
-                          {deletingId === role.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                          {deletingId === role.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                         </button>
                       </div>
                     </td>
@@ -384,7 +383,7 @@ export function RolesPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchRoles(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -395,7 +394,7 @@ export function RolesPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchRoles(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}

@@ -2,6 +2,7 @@ import { PERMISSIONS, type PermissionKey } from "./rbac";
 
 export interface NavItem {
   key: string;
+  labelKey: string;
   label: string;
   path: string;
   requiredPermissions?: PermissionKey[];
@@ -11,54 +12,63 @@ export interface NavItem {
 export const SIDEBAR_ITEMS: NavItem[] = [
   {
     key: "dashboard",
-    label: "Tableau de bord",
+    labelKey: "COMMON.DASHBOARD",
+    label: "Dashboard",
     path: "/dashboard",
   },
   {
     key: "users",
-    label: "Utilisateurs",
+    labelKey: "USER.TITLE",
+    label: "Users",
     path: "/users",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_USERS],
   },
   {
     key: "properties",
+    labelKey: "PROPERTY.TITLE",
     label: "Properties",
     path: "/properties",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_PROPERTIES],
   },
   {
     key: "auctions",
-    label: "Encans",
+    labelKey: "AUCTION.TITLE",
+    label: "Auctions",
     path: "/auctions",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_AUCTIONS],
   },
   {
     key: "locations",
-    label: "Emplacements",
+    labelKey: "LOCATION.TITLE",
+    label: "Locations",
     path: "/locations",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_LOCATIONS],
   },
   {
     key: "organizations",
-    label: "Organisations",
+    labelKey: "ORGANIZATION.TITLE",
+    label: "Organizations",
     path: "/organizations",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_ORGANIZATIONS],
   },
   {
     key: "contacts",
-    label: "Propriétaires",
+    labelKey: "CONTACT.TITLE",
+    label: "Contacts",
     path: "/contacts",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_CONTACTS],
   },
   {
     key: "roles",
-    label: "Rôles & Permissions",
+    labelKey: "ROLE.TITLE",
+    label: "Roles & Permissions",
     path: "/roles",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_ROLES],
   },
   {
     key: "crm",
-    label: "CRM / Suivi",
+    labelKey: "CRM.TITLE",
+    label: "CRM",
     path: "/crm",
     requiredPermissions: [PERMISSIONS.VIEW_MODULE_CRM],
   },

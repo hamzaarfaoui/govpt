@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { usersApi } from "../api/users";
 import { UserFormModal } from "../components/users/UserFormModal";
+import { useI18n } from "../i18n";
 import type {
   UserCreatePayload,
   UserItem,
@@ -8,6 +10,8 @@ import type {
 } from "../types/user";
 
 export function UsersPage() {
+  const { t } = useI18n();
+
   const [users, setUsers] = useState<UserItem[]>([]);
   const [page, setPage] = useState(1);
   const [perPage] = useState(20);
@@ -39,11 +43,11 @@ export function UsersPage() {
       setUsers(data.items ?? []);
       setTotal(data.meta?.total ?? 0);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Erreur lors du chargement des utilisateurs");
+      setError(err instanceof Error ? err.message : t("USER.LOAD_ERROR"));
     } finally {
       setLoading(false);
     }
-  }, [page, perPage, search, activeFilter]);
+  }, [page, perPage, search, activeFilter, t]);
 
   useEffect(() => {
     loadUsers();
@@ -82,7 +86,7 @@ export function UsersPage() {
       setModalOpen(false);
       await loadUsers();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
+      setFormError(err instanceof Error ? err.message : t("USER.SAVE_ERROR"));
     } finally {
       setSubmitting(false);
     }
@@ -94,20 +98,20 @@ export function UsersPage() {
       await usersApi.update(user.id, { active: !user.active });
       await loadUsers();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Impossible de changer le statut");
+      setError(err instanceof Error ? err.message : t("USER.STATUS_ERROR"));
     }
   }
 
   async function handleDelete(user: UserItem) {
     const label = `${user.firstname ?? ""} ${user.lastname ?? ""}`.trim() || user.email;
-    if (!window.confirm(`Supprimer l'utilisateur « ${label} » ?`)) return;
+    if (!window.confirm(t("USER.DELETE_CONFIRM", { label }))) return;
 
     setError(null);
     try {
       await usersApi.delete(user.id, true);
       await loadUsers();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Impossible de supprimer l'utilisateur");
+      setError(err instanceof Error ? err.message : t("USER.DELETE_ERROR"));
     }
   }
 
@@ -117,11 +121,11 @@ export function UsersPage() {
     <div className="panel-card">
       <div className="page-header">
         <div>
-          <h1 className="panel-title">Utilisateurs</h1>
-          <p className="panel-text">Gestion des comptes utilisateurs ({total} au total)</p>
+          <h1 className="panel-title">{t("USER.TITLE")}</h1>
+          <p className="panel-text">{t("USER.MANAGE_USERS", { total })}</p>
         </div>
         <button type="button" className="btn-primary" onClick={openCreateModal}>
-          + Nouvel utilisateur
+          + {t("USER.NEW")}
         </button>
       </div>
 
@@ -129,7 +133,7 @@ export function UsersPage() {
         <input
           type="text"
           className="form-input toolbar-search"
-          placeholder="Rechercher (nom, prénom, e-mail, entreprise, téléphone)..."
+          placeholder={`${t("COMMON.SEARCH")} (${t("USER.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
@@ -143,13 +147,13 @@ export function UsersPage() {
             setActiveFilter(val === "" ? "" : val === "true");
           }}
         >
-          <option value="">Tous les statuts</option>
-          <option value="true">Actifs</option>
-          <option value="false">Inactifs</option>
+          <option value="">{t("USER.ALL_STATUSES")}</option>
+          <option value="true">{t("USER.ACTIVE_PLURAL")}</option>
+          <option value="false">{t("USER.INACTIVE_PLURAL")}</option>
         </select>
 
         <button type="submit" className="btn-secondary">
-          Filtrer
+          {t("COMMON.FILTER")}
         </button>
       </form>
 
@@ -159,30 +163,28 @@ export function UsersPage() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Utilisateur</th>
-              <th>E-mail</th>
-              <th>Téléphone</th>
-              <th>Rôles</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{t("USER.USER")}</th>
+              <th>{t("USER.EMAIL")}</th>
+              <th>{t("USER.PHONE")}</th>
+              <th>{t("USER.ROLES")}</th>
+              <th>{t("COMMON.STATUS")}</th>
+              <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="table-empty">Chargement...</td>
+                <td colSpan={7} className="table-empty">{t("COMMON.LOADING")}</td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={7} className="table-empty">Aucun utilisateur trouvé.</td>
+                <td colSpan={7} className="table-empty">{t("USER.NO_RESULTS")}</td>
               </tr>
             ) : (
               users.map((u) => {
                 const fullName = `${u.firstname ?? ""} ${u.lastname ?? ""}`.trim() || "—";
                 return (
                   <tr key={u.id}>
-                    <td>{u.id}</td>
                     <td>
                       <div className="cell-main">{fullName}</div>
                       {u.company_name && <div className="cell-sub">{u.company_name}</div>}
@@ -193,12 +195,12 @@ export function UsersPage() {
                       {u.roles?.length
                         ? u.roles.map((r) => r.name).join(", ")
                         : u.is_staff
-                        ? "Staff"
+                        ? t("USER.STAFF")
                         : "—"}
                     </td>
                     <td>
                       <span className={`status-badge ${u.active ? "status-badge--active" : "status-badge--inactive"}`}>
-                        {u.active ? "Actif" : "Inactif"}
+                        {u.active ? t("COMMON.ACTIVE") : t("COMMON.INACTIVE")}
                       </span>
                     </td>
                     <td className="actions-cell">
@@ -207,21 +209,21 @@ export function UsersPage() {
                         className="btn-secondary btn-sm"
                         onClick={() => openEditModal(u)}
                       >
-                        Éditer
+                        <Pencil size={16} />
                       </button>
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
                         onClick={() => handleToggleActive(u)}
                       >
-                        {u.active ? "Désactiver" : "Activer"}
+                        {u.active ? t("USER.DEACTIVATE") : t("USER.ACTIVATE")}
                       </button>
                       <button
                         type="button"
                         className="btn-danger btn-sm"
                         onClick={() => handleDelete(u)}
                       >
-                        Supprimer
+                        <Trash2 size={16} />
                       </button>
                     </td>
                   </tr>
@@ -234,7 +236,7 @@ export function UsersPage() {
 
       <div className="pagination-bar">
         <span className="panel-text">
-          Page {page} sur {totalPages}
+          {t("USER.PAGE_SUMMARY", { page, totalPages })}
         </span>
         <div className="pagination-buttons">
           <button
@@ -243,7 +245,7 @@ export function UsersPage() {
             disabled={page <= 1 || loading}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <button
             type="button"
@@ -251,7 +253,7 @@ export function UsersPage() {
             disabled={page >= totalPages || loading}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       </div>

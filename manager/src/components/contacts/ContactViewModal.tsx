@@ -49,7 +49,6 @@ function isPropertyLinkedToContact(prop: PropertyRow, contactId: number): boolea
   if (prop.contact_id !== undefined && prop.contact_id !== null) {
     return Number(prop.contact_id) === targetId;
   }
-  // Si l'API ne renvoie ni contact_ids ni contact_id, on ne peut pas prouver la liaison
   return false;
 }
 
@@ -100,9 +99,7 @@ export function ContactViewModal({
       })
       .catch((err) => {
         if (cancelled) return;
-        setPropsError(
-          err instanceof Error ? err.message : "Erreur lors du chargement des propriétés."
-        );
+        setPropsError(err instanceof Error ? err.message : t("CONTACT.PROPERTIES_LOAD_ERROR"));
       })
       .finally(() => {
         if (!cancelled) setLoadingProps(false);
@@ -111,7 +108,7 @@ export function ContactViewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, contact, activeTab]);
+  }, [isOpen, contact, activeTab, t]);
 
   const propertiesById = useMemo(() => {
     const map: Record<number, PropertyRow> = {};
@@ -147,7 +144,7 @@ export function ContactViewModal({
   const fullName =
     [contact.firstname, contact.lastname].filter(Boolean).join(" ").trim() ||
     contact.company_name ||
-    `Contact #${contact.id}`;
+    t("CONTACT.CONTACT_FALLBACK", { id: contact.id });
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
@@ -165,12 +162,19 @@ export function ContactViewModal({
         </div>
 
         {/* Navigation onglets */}
-        <div style={{ display: "flex", gap: "0.5rem", borderBottom: "1px solid #e2e8f0", marginBottom: "1rem" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            borderBottom: "1px solid #e2e8f0",
+            marginBottom: "1rem",
+          }}
+        >
           {(
             [
-              { id: "details", label: "Détails" },
-              { id: "crm", label: "Activités CRM" },
-              { id: "properties", label: `Propriétés` },
+              { id: "details", label: t("CONTACT.TAB_DETAILS") },
+              { id: "crm", label: t("CONTACT.TAB_CRM") },
+              { id: "properties", label: t("CONTACT.TAB_PROPERTIES") },
             ] as const
           ).map((tab) => {
             const selected = activeTab === tab.id;
@@ -196,15 +200,37 @@ export function ContactViewModal({
         </div>
 
         {activeTab === "details" && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.75rem" }}>
-            <div><strong>ID :</strong> #{contact.id}</div>
-            <div><strong>Organisation :</strong> #{contact.organization_id}</div>
-            <div><strong>Prénom :</strong> {contact.firstname ?? "—"}</div>
-            <div><strong>Nom :</strong> {contact.lastname ?? "—"}</div>
-            <div><strong>Entreprise :</strong> {contact.company_name ?? "—"}</div>
-            <div><strong>Courriel :</strong> {contact.email ?? "—"}</div>
-            <div><strong>Téléphone :</strong> {contact.phone ?? "—"}</div>
-            <div><strong>Ville :</strong> {contact.city ?? "—"}</div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "0.75rem",
+            }}
+          >
+            <div>
+              <strong>ID :</strong> #{contact.id}
+            </div>
+            <div>
+              <strong>{t("CONTACT.ORGANIZATION")} :</strong> #{contact.organization_id}
+            </div>
+            <div>
+              <strong>{t("CONTACT.FIRSTNAME")} :</strong> {contact.firstname ?? "—"}
+            </div>
+            <div>
+              <strong>{t("CONTACT.LASTNAME")} :</strong> {contact.lastname ?? "—"}
+            </div>
+            <div>
+              <strong>{t("CONTACT.COMPANY")} :</strong> {contact.company_name ?? "—"}
+            </div>
+            <div>
+              <strong>{t("CONTACT.COURRIEL")} :</strong> {contact.email ?? "—"}
+            </div>
+            <div>
+              <strong>{t("CONTACT.PHONE")} :</strong> {contact.phone ?? "—"}
+            </div>
+            <div>
+              <strong>{t("CONTACT.CITY")} :</strong> {contact.city ?? "—"}
+            </div>
           </div>
         )}
 
@@ -213,7 +239,7 @@ export function ContactViewModal({
           organizationId={contact.organization_id}
           contactId={contact.id}
           propertiesById={propertiesById}
-          searchPlaceholder="Filtrer par n° propriété, adresse, ville, code postal..."
+          searchPlaceholder={t("CONTACT.CRM_FILTER_PLACEHOLDER")}
           refreshToken={crmRefreshToken}
           onCreateActivity={onOpenCreateActivity}
         />
@@ -223,7 +249,7 @@ export function ContactViewModal({
             <input
               type="text"
               className="form-input"
-              placeholder="Rechercher par n° propriété, adresse, ville, code postal..."
+              placeholder={t("CONTACT.PROPERTY_SEARCH_PLACEHOLDER")}
               value={propertySearch}
               onChange={(e) => setPropertySearch(e.target.value)}
             />
@@ -232,11 +258,11 @@ export function ContactViewModal({
               <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
-                    <th>N° propriété</th>
-                    <th>Adresse</th>
-                    <th>Ville</th>
-                    <th>Code postal</th>
-                    <th>Pays</th>
+                    <th>{t("CONTACT.PROPERTY_NUMBER_SHORT")}</th>
+                    <th>{t("CONTACT.ADDRESS")}</th>
+                    <th>{t("CONTACT.CITY")}</th>
+                    <th>{t("CONTACT.ZIPCODE")}</th>
+                    <th>{t("CONTACT.COUNTRY")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -246,7 +272,7 @@ export function ContactViewModal({
                     </tr>
                   ) : filteredProperties.length === 0 ? (
                     <tr>
-                      <td colSpan={5}>Aucune propriété liée à ce contact.</td>
+                      <td colSpan={5}>{t("CONTACT.NO_LINKED_PROPERTIES")}</td>
                     </tr>
                   ) : (
                     filteredProperties.map((prop) => (
