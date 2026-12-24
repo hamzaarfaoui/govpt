@@ -25,7 +25,13 @@ export const DashboardLayout: React.FC = () => {
     <div className="dashboard-shell">
       <aside className="sidebar">
         <div>
-          <div className="sidebar-brand">{env.appName}</div>
+          <div className="sidebar-brand">
+            <img
+              src="/vpt-logo-full.svg"
+              alt={env.appName}
+              className="sidebar-logo"
+            />
+          </div>
 
           <nav className="sidebar-nav">
             {visibleItems.map((item) =>

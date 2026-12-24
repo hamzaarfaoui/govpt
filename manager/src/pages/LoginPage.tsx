@@ -52,13 +52,15 @@ export const LoginPage: React.FC = () => {
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.75rem" }}>
             <div>
-              <h1 className="login-title">{env.appName}</h1>
+              <img
+                src="/vpt-logo-full.svg"
+                alt={env.appName}
+                className="login-logo"
+              />
               <p className="login-subtitle">{t("COMMON.LOGIN_SUBTITLE")}</p>
             </div>
             <LanguageSwitcher />
           </div>
-          <h1 className="login-title">{env.appName}</h1>
-          <p className="login-subtitle">{t("COMMON.LOGIN_SUBTITLE")}</p>
         </div>
 
         {error && <div className="login-error">{error}</div>}

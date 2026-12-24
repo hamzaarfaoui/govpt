@@ -2,6 +2,7 @@ export default {
   WELCOME: "Bienvenue",
   ADMINISTRATION: "Administration",
   DASHBOARD_DESCRIPTION: "Tableau de board GoVPT",
+  LOGOUT: "Déconnexion",
   PERMISSIONS: "Permissions",
   USERS: "Utilisateurs",
   ORGANIZATIONS: "Organisations",
