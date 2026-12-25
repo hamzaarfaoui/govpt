@@ -754,7 +754,7 @@ body {
 
 .drawer-panel {
   width: min(52vw, 760px);
-  min-width: 480px;
+  min-width: 50%;
   height: 100vh;
   background-color: var(--bg-surface);
   box-shadow: -8px 0 32px rgba(6, 31, 44, 0.16);

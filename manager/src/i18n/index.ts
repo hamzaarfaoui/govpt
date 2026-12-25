@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import en from "./en";
 import fr from "./fr";
 
-export type Locale = "en" | "fr";
+export type Locale = "fr" | "en";
 export type TranslationParams = Record<string, string | number>;
 
 const MESSAGES: Record<Locale, Record<string, unknown>> = {
@@ -11,12 +11,12 @@ const MESSAGES: Record<Locale, Record<string, unknown>> = {
 };
 
 const STORAGE_KEY = "govpt_manager_locale";
-const DEFAULT_LOCALE: Locale = "en";
+const DEFAULT_LOCALE: Locale = "fr";
 
 function getInitialLocale(): Locale {
   if (typeof window === "undefined") return DEFAULT_LOCALE;
   const saved = window.localStorage.getItem(STORAGE_KEY);
-  return saved === "en" || saved === "fr" ? saved : DEFAULT_LOCALE;
+  return saved === "fr" || saved === "en" ? saved : DEFAULT_LOCALE;
 }
 
 let currentLocale: Locale = getInitialLocale();
@@ -73,7 +73,7 @@ export function setLocale(nextLocale: Locale): void {
 }
 
 export function toggleLocale(): void {
-  setLocale(currentLocale === "en" ? "fr" : "en");
+  setLocale(currentLocale === "fr" ? "en" : "fr");
 }
 
 export function useI18n() {

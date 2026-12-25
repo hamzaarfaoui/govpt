@@ -102,17 +102,21 @@ function formatLotNumbers(detail: PropertyDetail): string {
   return String(lots).trim() || "—";
 }
 
-function formatBool(val?: boolean | null): string {
-  if (val === true) return "Oui";
-  if (val === false) return "Non";
+function formatBool(
+  val: boolean | null | undefined,
+  t: (key: string) => string
+): string {
+  if (val === true) return t("PROPERTY.YES");
+  if (val === false) return t("PROPERTY.NO");
   return "—";
 }
 
-function formatMoney(val?: number | string | null): string {
+function formatMoney(val: number | string | null | undefined, locale: string): string {
   if (val === null || val === undefined || val === "") return "—";
   const num = Number(val);
   if (Number.isNaN(num)) return String(val);
-  return `${num.toLocaleString("fr-CA", {
+  const intlLocale = locale === "en" ? "en-CA" : "fr-CA";
+  return `${num.toLocaleString(intlLocale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} $`;
@@ -128,7 +132,7 @@ export function PropertyViewModal({
   onClose,
   onOpenCreateActivity,
 }: PropertyViewModalProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<PropertyTab>("details");
 
   const [detail, setDetail] = useState<PropertyDetail | null>(null);
@@ -155,7 +159,6 @@ export function PropertyViewModal({
     loadedOwnersForPropertyRef.current = null;
   }, [isOpen, property]);
 
-  // Fermer avec Échap
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -165,7 +168,6 @@ export function PropertyViewModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Chargement unique du détail complet (avec contact_ids & location_ids)
   useEffect(() => {
     if (!isOpen || !property) return;
     if (activeTab !== "details" && activeTab !== "owners") return;
@@ -188,9 +190,7 @@ export function PropertyViewModal({
       .catch((err) => {
         if (cancelled) return;
         setDetailError(
-          err instanceof Error
-            ? err.message
-            : "Erreur lors du chargement des détails."
+          err instanceof Error ? err.message : t("PROPERTY.DETAIL_LOAD_ERROR")
         );
       })
       .finally(() => {
@@ -200,11 +200,10 @@ export function PropertyViewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, property, activeTab]);
+  }, [isOpen, property, activeTab, t]);
 
   const current = detail ?? (property as PropertyDetail | null);
 
-  // Lazy load des propriétaires liés via contact_ids uniquement sur l'onglet "owners"
   useEffect(() => {
     if (!isOpen || !current || activeTab !== "owners") return;
     if (loadedDetailForPropertyRef.current !== current.id && loadingDetail) return;
@@ -286,9 +285,7 @@ export function PropertyViewModal({
       } catch (err) {
         if (cancelled) return;
         setOwnersError(
-          err instanceof Error
-            ? err.message
-            : "Erreur lors du chargement des propriétaires."
+          err instanceof Error ? err.message : t("PROPERTY.OWNERS_LOAD_ERROR")
         );
       } finally {
         if (!cancelled) setLoadingOwners(false);
@@ -298,19 +295,23 @@ export function PropertyViewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, current, activeTab, loadingDetail]);
+  }, [isOpen, current, activeTab, loadingDetail, t]);
 
   const organizationLabel = useMemo(() => {
     if (!current) return "—";
     const org = organizations.find((o) => o.id === current.organization_id);
-    return org ? org.name : `Organisation #${current.organization_id}`;
-  }, [current, organizations]);
+    return org
+      ? org.name
+      : t("PROPERTY.ORG_FALLBACK", { id: current.organization_id });
+  }, [current, organizations, t]);
 
   const auctionLabel = useMemo(() => {
     if (!current?.auction_id) return "—";
     const auc = auctions.find((a) => a.id === current.auction_id);
-    return auc ? auc.name : `Encan #${current.auction_id}`;
-  }, [current, auctions]);
+    return auc
+      ? auc.name
+      : t("PROPERTY.AUCTION_FALLBACK", { id: current.auction_id });
+  }, [current, auctions, t]);
 
   const resolvedLocations = useMemo(() => {
     if (!current) return [];
@@ -384,19 +385,14 @@ export function PropertyViewModal({
       aria-modal="true"
       onClick={onClose}
     >
-      <aside
-        className="drawer-panel"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header fixe */}
+      <aside className="drawer-panel" onClick={(e) => e.stopPropagation()}>
         <header className="drawer-header">
           <div className="drawer-header__main">
             <div className="drawer-title-row">
               <h2 className="drawer-title">
-                Propriété{" "}
-                {current.property_number
-                  ? `#${current.property_number}`
-                  : `#${current.id}`}
+                {t("PROPERTY.PROPERTY_SHEET_TITLE", {
+                  number: current.property_number ?? current.id,
+                })}
               </h2>
               <PropertyStatusBadge status={current.status} />
             </div>
@@ -418,13 +414,12 @@ export function PropertyViewModal({
           </button>
         </header>
 
-        {/* Onglets style capture 2 */}
         <nav className="drawer-tabs" role="tablist">
           {(
             [
-              { id: "details", label: "Détails", icon: Info },
-              { id: "crm", label: "Activités CRM", icon: ClipboardList },
-              { id: "owners", label: "Propriétaires", icon: Users },
+              { id: "details", label: t("PROPERTY.TAB_DETAILS"), icon: Info },
+              { id: "crm", label: t("PROPERTY.TAB_CRM"), icon: ClipboardList },
+              { id: "owners", label: t("PROPERTY.TAB_OWNERS"), icon: Users },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -445,7 +440,6 @@ export function PropertyViewModal({
           })}
         </nav>
 
-        {/* Contenu scrollable */}
         <div className="drawer-body">
           {activeTab === "details" && (
             <div className="drawer-sections">
@@ -454,34 +448,39 @@ export function PropertyViewModal({
                 <div className="drawer-loading">{t("COMMON.LOADING")}</div>
               )}
 
-              {/* Section : Informations générales */}
               <section className="drawer-section">
                 <h3 className="drawer-section-title">
                   <Info size={16} />
-                  <span>Informations générales</span>
+                  <span>{t("PROPERTY.GENERAL_INFO")}</span>
                 </h3>
                 <div className="drawer-info-grid">
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Matricule</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.PROPERTY_NUMBER")}
+                    </span>
                     <span className="drawer-field-value">
                       {current.property_number ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Statut</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.STATUS")}
+                    </span>
                     <span className="drawer-field-value">
                       <PropertyStatusBadge status={current.status} />
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Origine</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ORIGIN")}
+                    </span>
                     <span className="drawer-field-value">
                       {current.origin ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field">
                     <span className="drawer-field-label">
-                      N° d'enregistrement
+                      {t("PROPERTY.REGISTRATION_NUMBER")}
                     </span>
                     <span className="drawer-field-value">
                       {current.registration_number ?? "—"}
@@ -489,42 +488,54 @@ export function PropertyViewModal({
                   </div>
                   <div className="drawer-field">
                     <span className="drawer-field-label">
-                      Type de propriété
+                      {t("PROPERTY.PROPERTY_TYPE")}
                     </span>
                     <span className="drawer-field-value">
                       {current.property_type ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Ville</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.CITY")}
+                    </span>
                     <span className="drawer-field-value">
                       {current.city ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Organisation</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ORGANIZATION")}
+                    </span>
                     <span className="drawer-field-value">
                       {organizationLabel}
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Encan</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.AUCTION")}
+                    </span>
                     <span className="drawer-field-value">{auctionLabel}</span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">Numéros de lots</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.BATCH_NUMBERS")}
+                    </span>
                     <span className="drawer-field-value">
                       {formatLotNumbers(current)}
                     </span>
                   </div>
                   <div className="drawer-field drawer-field--full">
-                    <span className="drawer-field-label">Adresse</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ADDRESS")}
+                    </span>
                     <span className="drawer-field-value">
                       {current.address ?? current.adress ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field drawer-field--full">
-                    <span className="drawer-field-label">Slug</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.SLUG")}
+                    </span>
                     <span className="drawer-field-value drawer-field-value--mono">
                       {current.slug ?? "—"}
                     </span>
@@ -532,11 +543,10 @@ export function PropertyViewModal({
                 </div>
               </section>
 
-              {/* Section : Localisations */}
               <section className="drawer-section">
                 <h3 className="drawer-section-title">
                   <MapPin size={16} />
-                  <span>Localisations</span>
+                  <span>{t("PROPERTY.LOCATIONS")}</span>
                 </h3>
                 {resolvedLocations.length > 0 ? (
                   <div className="drawer-chips">
@@ -548,54 +558,61 @@ export function PropertyViewModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="drawer-empty-text">Aucune localisation liée.</p>
+                  <p className="drawer-empty-text">
+                    {t("PROPERTY.NO_LOCATIONS")}
+                  </p>
                 )}
               </section>
 
-              {/* Section : Montants & Acquisition */}
               <section className="drawer-section">
                 <h3 className="drawer-section-title">
                   <DollarSign size={16} />
-                  <span>Montants &amp; acquisition</span>
+                  <span>{t("PROPERTY.AMOUNTS_AND_ACQUISITION")}</span>
                 </h3>
                 <div className="drawer-info-grid">
                   <div className="drawer-field drawer-field--highlight">
-                    <span className="drawer-field-label">Mise initiale</span>
-                    <span className="drawer-field-value">
-                      {formatMoney(initialBid)}
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.INITIAL_BID")}
                     </span>
-                  </div>
-                  <div className="drawer-field">
-                    <span className="drawer-field-label">Frais MRC</span>
                     <span className="drawer-field-value">
-                      {formatMoney(current.mrc_fees)}
+                      {formatMoney(initialBid, locale)}
                     </span>
                   </div>
                   <div className="drawer-field">
                     <span className="drawer-field-label">
-                      Taxes commission scolaire
+                      {t("PROPERTY.MRC_FEES")}
                     </span>
                     <span className="drawer-field-value">
-                      {formatMoney(schoolTax)}
+                      {formatMoney(current.mrc_fees, locale)}
                     </span>
                   </div>
                   <div className="drawer-field">
                     <span className="drawer-field-label">
-                      Taxes municipalité
+                      {t("PROPERTY.SCHOOL_TAX")}
                     </span>
                     <span className="drawer-field-value">
-                      {formatMoney(municipalTax)}
+                      {formatMoney(schoolTax, locale)}
                     </span>
                   </div>
                   <div className="drawer-field">
-                    <span className="drawer-field-label">N° d'acquisition</span>
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.MUNICIPAL_TAX")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatMoney(municipalTax, locale)}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ACQUISITION_NUMBER")}
+                    </span>
                     <span className="drawer-field-value">
                       {current.acquisition_number ?? "—"}
                     </span>
                   </div>
                   <div className="drawer-field">
                     <span className="drawer-field-label">
-                      Mode d'acquisition
+                      {t("PROPERTY.ACQUISITION_METHOD")}
                     </span>
                     <span className="drawer-field-value">
                       {acquisitionMode}
@@ -609,54 +626,57 @@ export function PropertyViewModal({
                       isActiveFlag ? "drawer-flag--yes" : "drawer-flag--no"
                     }`}
                   >
-                    Actif : {formatBool(isActiveFlag)}
+                    {t("PROPERTY.ACTIVE")} : {formatBool(isActiveFlag, t)}
                   </span>
                   <span
                     className={`drawer-flag ${
                       current.taxable ? "drawer-flag--yes" : "drawer-flag--no"
                     }`}
                   >
-                    Taxable : {formatBool(current.taxable)}
+                    {t("PROPERTY.TAXABLE")} : {formatBool(current.taxable, t)}
                   </span>
                   <span
                     className={`drawer-flag ${
                       autoMrcFlag ? "drawer-flag--yes" : "drawer-flag--no"
                     }`}
                   >
-                    Frais MRC auto : {formatBool(autoMrcFlag)}
+                    {t("PROPERTY.MRC_FEES_AUTO_SHORT")} :{" "}
+                    {formatBool(autoMrcFlag, t)}
                   </span>
                   <span
                     className={`drawer-flag ${
                       autoBidFlag ? "drawer-flag--yes" : "drawer-flag--no"
                     }`}
                   >
-                    Mise initiale auto : {formatBool(autoBidFlag)}
+                    {t("PROPERTY.INITIAL_BID_AUTO_SHORT")} :{" "}
+                    {formatBool(autoBidFlag, t)}
                   </span>
                 </div>
               </section>
 
-              {/* Section : Désignations & Extrait */}
               <section className="drawer-section">
                 <h3 className="drawer-section-title">
                   <FileText size={16} />
-                  <span>Désignations &amp; extrait</span>
+                  <span>{t("PROPERTY.DESIGNATIONS_AND_EXCERPT")}</span>
                 </h3>
                 <div className="drawer-designation-grid">
                   <div className="drawer-designation-box">
                     <span className="drawer-field-label">
-                      Désignation (FR)
+                      {t("PROPERTY.DESIGNATION_FR")}
                     </span>
                     <p>{designationFr}</p>
                   </div>
                   <div className="drawer-designation-box">
                     <span className="drawer-field-label">
-                      Désignation (EN)
+                      {t("PROPERTY.DESIGNATION_EN")}
                     </span>
                     <p>{designationEn}</p>
                   </div>
                 </div>
                 <div className="drawer-designation-box">
-                  <span className="drawer-field-label">Extrait</span>
+                  <span className="drawer-field-label">
+                    {t("PROPERTY.EXCERPT")}
+                  </span>
                   <p>{current.excerpt ?? "—"}</p>
                 </div>
               </section>
@@ -668,7 +688,7 @@ export function PropertyViewModal({
             organizationId={current.organization_id}
             propertyId={current.id}
             contactsById={contactsById}
-            searchPlaceholder="Filtrer par prénom, nom, entreprise du contact..."
+            searchPlaceholder={t("PROPERTY.FILTER_CRM_PLACEHOLDER")}
             refreshToken={crmRefreshToken}
             onCreateActivity={onOpenCreateActivity}
           />
@@ -678,7 +698,7 @@ export function PropertyViewModal({
               <input
                 type="text"
                 className="form-input"
-                placeholder="Rechercher par prénom, nom, entreprise..."
+                placeholder={t("PROPERTY.SEARCH_OWNER_PLACEHOLDER")}
                 value={ownerSearch}
                 onChange={(e) => setOwnerSearch(e.target.value)}
               />
@@ -689,12 +709,12 @@ export function PropertyViewModal({
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Entreprise</th>
-                      <th>Prénom</th>
-                      <th>Nom</th>
-                      <th>Adresse</th>
-                      <th>Ville</th>
-                      <th>Code postal</th>
+                      <th>{t("PROPERTY.OWNER_COMPANY")}</th>
+                      <th>{t("PROPERTY.OWNER_FIRSTNAME")}</th>
+                      <th>{t("PROPERTY.OWNER_LASTNAME")}</th>
+                      <th>{t("PROPERTY.ADDRESS")}</th>
+                      <th>{t("PROPERTY.CITY")}</th>
+                      <th>{t("PROPERTY.OWNER_ZIPCODE")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -707,7 +727,7 @@ export function PropertyViewModal({
                     ) : filteredOwners.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="table-empty">
-                          Aucun propriétaire lié à cette propriété.
+                          {t("PROPERTY.NO_OWNERS_LINKED")}
                         </td>
                       </tr>
                     ) : (

@@ -84,6 +84,11 @@ export function AuctionFormModal({
   const [selectedLocationIds, setSelectedLocationIds] = useState<number[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  const getOptionLabel = (item: { label: string; labelKey: string }): string => {
+    const translated = t(item.labelKey);
+    return translated === item.labelKey ? item.label : translated;
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setValidationError(null);
@@ -340,7 +345,7 @@ export function AuctionFormModal({
                 <option value="">{t("AUCTION.SELECT_AUCTION_TYPE")}</option>
                 {AUCTION_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {getOptionLabel(opt)}
                   </option>
                 ))}
                 {auctionType &&
@@ -364,7 +369,7 @@ export function AuctionFormModal({
                 <option value="">{t("AUCTION.SELECT_OBJECT_TYPE")}</option>
                 {AUCTION_OBJECT_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {getOptionLabel(opt)}
                   </option>
                 ))}
                 {objectType &&

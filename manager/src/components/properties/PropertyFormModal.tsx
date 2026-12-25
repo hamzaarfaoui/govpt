@@ -332,17 +332,17 @@ export function PropertyFormModal({
     setValidationError(null);
 
     if (organizationId === "") {
-      setValidationError("Veuillez sélectionner une organisation.");
+      setValidationError(t("PROPERTY.REQUIRED_ORG"));
       return;
     }
 
     if (!registrationNumber.trim()) {
-      setValidationError("Veuillez saisir le numéro d'enregistrement.");
+      setValidationError(t("PROPERTY.REQUIRED_REGISTRATION_NUMBER"));
       return;
     }
 
     if (!propertyType.trim()) {
-      setValidationError("Veuillez saisir le type de propriété.");
+      setValidationError(t("PROPERTY.REQUIRED_PROPERTY_TYPE"));
       return;
     }
 
@@ -431,7 +431,7 @@ export function PropertyFormModal({
                   handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
                 }
               >
-                <option value="">-- {t("PROPERTY.ORGANIZATION")} --</option>
+                <option value="">{t("PROPERTY.SELECT_ORG_OPTION")}</option>
                 {organizations.map((org) => (
                   <option key={org.id} value={org.id}>
                     {org.name}
@@ -442,7 +442,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-auction">
-                Encan
+                {t("PROPERTY.AUCTION")}
               </label>
               <select
                 id="prop-auction"
@@ -455,8 +455,8 @@ export function PropertyFormModal({
               >
                 <option value="">
                   {organizationId === ""
-                    ? "-- Choisir d'abord une organisation --"
-                    : "-- Sélectionner un encan --"}
+                    ? t("PROPERTY.SELECT_ORG_FIRST")
+                    : t("PROPERTY.SELECT_AUCTION")}
                 </option>
                 {filteredAuctions.map((auc) => (
                   <option key={auc.id} value={auc.id}>
@@ -468,7 +468,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-reg-div">
-                Circonscription foncière
+                {t("PROPERTY.REGISTRATION_DIVISION")}
               </label>
               <select
                 id="prop-reg-div"
@@ -478,7 +478,7 @@ export function PropertyFormModal({
                   setRegistrationDivisionId(e.target.value ? Number(e.target.value) : "")
                 }
               >
-                <option value="">-- Sélectionner --</option>
+                <option value="">{t("PROPERTY.SELECT_PLACEHOLDER")}</option>
                 {registrationDivisions.map((div) => (
                   <option key={div.id} value={div.id}>
                     {div.name}
@@ -496,8 +496,8 @@ export function PropertyFormModal({
             requireOrganization
             label={
               auctionId !== ""
-                ? "Localisations autorisées (selon l'encan sélectionné)"
-                : "Localisations autorisées"
+                ? t("PROPERTY.ALLOWED_LOCATIONS_BY_AUCTION")
+                : t("PROPERTY.ALLOWED_LOCATIONS")
             }
             disabled={submitting}
           />
@@ -512,8 +512,8 @@ export function PropertyFormModal({
               }}
             >
               <label className="form-label" style={{ margin: 0 }}>
-                Contacts / Propriétaires ({selectedContactIds.length} sélectionné
-                {selectedContactIds.length > 1 ? "s" : ""})
+                {t("PROPERTY.CONTACTS_OWNERS")} (
+                {t("PROPERTY.SELECTED_COUNT", { count: selectedContactIds.length })})
               </label>
               {selectedContactIds.length > 0 && !submitting && (
                 <button
@@ -522,7 +522,7 @@ export function PropertyFormModal({
                   style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem" }}
                   onClick={() => setSelectedContactIds([])}
                 >
-                  Réinitialiser
+                  {t("PROPERTY.RESET")}
                 </button>
               )}
             </div>
@@ -538,7 +538,7 @@ export function PropertyFormModal({
                   fontSize: "0.85rem",
                 }}
               >
-                Sélectionnez d&apos;abord une organisation pour afficher ses contacts.
+                {t("PROPERTY.SELECT_ORG_FOR_CONTACTS")}
               </div>
             ) : (
               <>
@@ -546,7 +546,7 @@ export function PropertyFormModal({
                   type="text"
                   className="form-input"
                   style={{ marginBottom: "0.5rem" }}
-                  placeholder="Filtrer les contacts par entreprise ou nom complet..."
+                  placeholder={t("PROPERTY.FILTER_CONTACTS_PLACEHOLDER")}
                   value={contactSearch}
                   onChange={(e) => setContactSearch(e.target.value)}
                   disabled={submitting}
@@ -566,7 +566,7 @@ export function PropertyFormModal({
                 >
                   {availableContacts.length === 0 ? (
                     <span style={{ fontSize: "0.85rem", color: "#64748b" }}>
-                      Aucun contact trouvé pour cette organisation.
+                      {t("PROPERTY.NO_CONTACTS_FOR_ORG")}
                     </span>
                   ) : (
                     availableContacts.map((cnt) => (
@@ -593,7 +593,7 @@ export function PropertyFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="prop-number">
-                Matricule
+                {t("PROPERTY.PROPERTY_NUMBER")}
               </label>
               <input
                 id="prop-number"
@@ -607,7 +607,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-status">
-                Statut *
+                {t("PROPERTY.STATUS")} *
               </label>
               <select
                 id="prop-status"
@@ -617,7 +617,7 @@ export function PropertyFormModal({
               >
                 {PROPERTY_STATUS_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {t(`PROPERTY.STATUS_LABELS.${opt.value}`)}
                   </option>
                 ))}
               </select>
@@ -625,7 +625,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-origin">
-                Origine
+                {t("PROPERTY.ORIGIN")}
               </label>
               <input
                 id="prop-origin"
@@ -640,7 +640,7 @@ export function PropertyFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="prop-reg-number">
-                Numéro d&apos;enregistrement *
+                {t("PROPERTY.REGISTRATION_NUMBER")} *
               </label>
               <input
                 id="prop-reg-number"
@@ -655,7 +655,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-type">
-                Type de propriété *
+                {t("PROPERTY.PROPERTY_TYPE")} *
               </label>
               <input
                 id="prop-type"
@@ -670,7 +670,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-slug">
-                Slug
+                {t("PROPERTY.SLUG")}
               </label>
               <input
                 id="prop-slug"
@@ -693,12 +693,12 @@ export function PropertyFormModal({
             }}
           >
             <div style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.5rem" }}>
-              Désignation traduite
+              {t("PROPERTY.TRANSLATED_DESIGNATION")}
             </div>
             <div className="form-grid-2">
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="prop-desig-fr">
-                  Français
+                  {t("PROPERTY.FRENCH")}
                 </label>
                 <textarea
                   id="prop-desig-fr"
@@ -710,7 +710,7 @@ export function PropertyFormModal({
               </div>
               <div className="form-group" style={{ margin: 0 }}>
                 <label className="form-label" htmlFor="prop-desig-en">
-                  Anglais
+                  {t("PROPERTY.ENGLISH")}
                 </label>
                 <textarea
                   id="prop-desig-en"
@@ -740,14 +740,16 @@ export function PropertyFormModal({
                 marginBottom: "0.5rem",
               }}
             >
-              <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>Numéros de lots</span>
+              <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+                {t("PROPERTY.BATCH_NUMBERS")}
+              </span>
               <button
                 type="button"
                 className="btn-secondary"
                 style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem" }}
                 onClick={addBatchRow}
               >
-                + Ajouter un lot
+                {t("PROPERTY.ADD_BATCH")}
               </button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
@@ -756,7 +758,7 @@ export function PropertyFormModal({
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Ex. 2 056 758"
+                    placeholder={t("PROPERTY.BATCH_PLACEHOLDER")}
                     value={val}
                     onChange={(e) => updateBatchRow(idx, e.target.value)}
                   />
@@ -765,7 +767,7 @@ export function PropertyFormModal({
                     className="btn-secondary"
                     onClick={() => removeBatchRow(idx)}
                   >
-                    Retirer
+                    {t("PROPERTY.REMOVE_BATCH")}
                   </button>
                 </div>
               ))}
@@ -775,7 +777,7 @@ export function PropertyFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="prop-mrc-fees">
-                Frais MRC
+                {t("PROPERTY.MRC_FEES")}
               </label>
               <input
                 id="prop-mrc-fees"
@@ -788,7 +790,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-tax-school">
-                Taxes commission scolaire
+                {t("PROPERTY.SCHOOL_TAX")}
               </label>
               <input
                 id="prop-tax-school"
@@ -801,7 +803,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-tax-muni">
-                Taxes municipalité
+                {t("PROPERTY.MUNICIPAL_TAX")}
               </label>
               <input
                 id="prop-tax-muni"
@@ -816,7 +818,7 @@ export function PropertyFormModal({
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="prop-bid-start">
-                Mise initiale
+                {t("PROPERTY.INITIAL_BID")}
               </label>
               <input
                 id="prop-bid-start"
@@ -830,7 +832,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-acq-num">
-                Numéro d&apos;acquisition
+                {t("PROPERTY.ACQUISITION_NUMBER")}
               </label>
               <input
                 id="prop-acq-num"
@@ -843,7 +845,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-acq-method">
-                Mode d&apos;acquisition
+                {t("PROPERTY.ACQUISITION_METHOD")}
               </label>
               <input
                 id="prop-acq-method"
@@ -858,7 +860,7 @@ export function PropertyFormModal({
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="prop-city">
-                Ville
+                {t("PROPERTY.CITY")}
               </label>
               <input
                 id="prop-city"
@@ -871,7 +873,7 @@ export function PropertyFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-address">
-                Adresse
+                {t("PROPERTY.ADDRESS")}
               </label>
               <input
                 id="prop-address"
@@ -891,7 +893,7 @@ export function PropertyFormModal({
                   checked={active}
                   onChange={(e) => setActive(e.target.checked)}
                 />
-                <span>Actif</span>
+                <span>{t("PROPERTY.ACTIVE")}</span>
               </label>
             </div>
 
@@ -902,7 +904,7 @@ export function PropertyFormModal({
                   checked={taxable}
                   onChange={(e) => setTaxable(e.target.checked)}
                 />
-                <span>Taxable</span>
+                <span>{t("PROPERTY.TAXABLE")}</span>
               </label>
             </div>
 
@@ -913,7 +915,7 @@ export function PropertyFormModal({
                   checked={isMrcFeesAutomatic}
                   onChange={(e) => setIsMrcFeesAutomatic(e.target.checked)}
                 />
-                <span>Frais MRC automatiques</span>
+                <span>{t("PROPERTY.MRC_FEES_AUTO")}</span>
               </label>
             </div>
 
@@ -924,14 +926,14 @@ export function PropertyFormModal({
                   checked={isStartingAmountAutomatic}
                   onChange={(e) => setIsStartingAmountAutomatic(e.target.checked)}
                 />
-                <span>Mise initiale automatique</span>
+                <span>{t("PROPERTY.INITIAL_BID_AUTO")}</span>
               </label>
             </div>
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="prop-excerpt">
-              Extrait
+              {t("PROPERTY.EXCERPT")}
             </label>
             <textarea
               id="prop-excerpt"

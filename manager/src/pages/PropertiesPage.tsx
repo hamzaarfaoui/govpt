@@ -87,6 +87,11 @@ export function PropertiesPage() {
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | "">("");
   const [statusFilter, setStatusFilter] = useState("");
 
+  const getStatusLabel = (item: (typeof PROPERTY_STATUS_OPTIONS)[number]): string => {
+    const translated = t(item.labelKey);
+    return translated === item.labelKey ? item.label : translated;
+  };
+
   const [loading, setLoading] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -461,7 +466,7 @@ export function PropertiesPage() {
           <option value="">{t("PROPERTY.ALL_STATUSES")}</option>
           {PROPERTY_STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {getStatusLabel(opt)}
             </option>
           ))}
         </select>

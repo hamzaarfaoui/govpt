@@ -41,6 +41,14 @@ export default {
   ERROR_SCHEDULE_ORDER: "Ordre requis : Pré-ouverture < Date de début < Date de fin.",
   ERROR_END_BEFORE_START:
     "La date de fin doit être strictement postérieure à la date de début.",
+  TYPE_LABELS: {
+    PHYSIC: "Sur place",
+    ONLINE: "En ligne",
+    HYBRID: "Hybride",
+  },
+  OBJECT_TYPE_LABELS: {
+    PROPERTY: "Propriété",
+  },
   PERMISSIONS: {
     PERM_VIEW_MODULE_AUCTIONS: "Voir module encans",
     PERM_VIEW_ANY_AUCTIONS: "Voir tous les encans",

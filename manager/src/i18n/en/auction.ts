@@ -40,6 +40,14 @@ export default {
   ERROR_PRE_OPENING_INVALID: "Pre-opening date is invalid.",
   ERROR_SCHEDULE_ORDER: "Required order: Pre-opening < Start date < End date.",
   ERROR_END_BEFORE_START: "End date must be strictly after start date.",
+  TYPE_LABELS: {
+    PHYSIC: "In person",
+    ONLINE: "Online",
+    HYBRID: "Hybrid",
+  },
+  OBJECT_TYPE_LABELS: {
+    PROPERTY: "Property",
+  },
   PERMISSIONS: {
     PERM_VIEW_MODULE_AUCTIONS: "View auctions module",
     PERM_VIEW_ANY_AUCTIONS: "View all auctions",

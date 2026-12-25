@@ -99,13 +99,13 @@ export interface AuctionCreatePayload {
 }
 
 export const AUCTION_TYPE_OPTIONS = [
-  { value: "PHYSIC", label: "Sur place" },
-  { value: "ONLINE", label: "En ligne" },
-  { value: "HYBRID", label: "Hybride" },
+  { value: "PHYSIC", label: "Sur place", labelKey: "AUCTION.TYPE_LABELS.PHYSIC" },
+  { value: "ONLINE", label: "En ligne", labelKey: "AUCTION.TYPE_LABELS.ONLINE" },
+  { value: "HYBRID", label: "Hybride", labelKey: "AUCTION.TYPE_LABELS.HYBRID" },
 ] as const;
 
 export const AUCTION_OBJECT_TYPE_OPTIONS = [
-  { value: "PROPERTY", label: "Propriété" },
+  { value: "PROPERTY", label: "Propriété", labelKey: "AUCTION.OBJECT_TYPE_LABELS.PROPERTY" },
 ] as const;
 
 export type AuctionUpdatePayload = Partial<AuctionCreatePayload>;
