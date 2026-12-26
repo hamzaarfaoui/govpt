@@ -70,3 +70,37 @@ class OrganizationRepository(BaseRepository[Organization]):
             sort_desc=sort_desc,
             custom_query=query,
         )
+
+    def list_public(
+        self,
+        page: int = 1,
+        per_page: int = 20,
+        search: str | None = None,
+        organization_id: int | None = None,
+    ) -> tuple[list[Organization], int]:
+        query = self.get_base_query()
+
+        if organization_id is not None:
+            query = query.filter(Organization.id == organization_id)
+
+        if hasattr(Organization, "active"):
+            query = query.filter(Organization.active.is_(True))
+
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            filters = [Organization.name.ilike(term)]
+            if hasattr(Organization, "slug"):
+                filters.append(Organization.slug.ilike(term))
+            query = query.filter(or_(*filters))
+
+        return self.paginate(
+            page=page,
+            per_page=per_page,
+            custom_query=query,
+        )
+
+    def get_public_by_id(self, organization_id: int) -> Organization | None:
+        query = self.get_base_query().filter(Organization.id == organization_id)
+        if hasattr(Organization, "active"):
+            query = query.filter(Organization.active.is_(True))
+        return query.first()
