@@ -79,16 +79,27 @@ services:
       - "traefik.http.services.api.loadbalancer.server.port=8000"
     networks:
       - govpt_net
+
   manager:
     build:
       context: ./manager
       dockerfile: Dockerfile
+      target: dev
       args:
         VITE_APP_NAME: ${VITE_APP_NAME:-GoVPT Manager}
-        VITE_APP_URL: ${VITE_APP_URL:-http://manager.govpt.localhost}
+        VITE_APP_URL: ${VITE_APP_URL:-https://manager.govpt.localhost}
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-https://api.govpt.localhost}
     container_name: govpt_manager
     restart: unless-stopped
+    environment:
+      VITE_APP_NAME: ${VITE_APP_NAME:-GoVPT Manager}
+      VITE_APP_URL: ${VITE_APP_URL:-https://manager.govpt.localhost}
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-https://api.govpt.localhost}
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./manager:/app
+      - manager_node_modules:/app/node_modules
     networks:
       - govpt_net
     labels:
@@ -96,10 +107,11 @@ services:
       - "traefik.http.routers.manager.rule=Host(`manager.govpt.localhost`)"
       - "traefik.http.routers.manager.entrypoints=websecure"
       - "traefik.http.routers.manager.tls=true"
-      - "traefik.http.services.manager.loadbalancer.server.port=80"
+      - "traefik.http.services.manager.loadbalancer.server.port=5173"
 
 volumes:
   mysql_data:
+  manager_node_modules:
 
 networks:
   govpt_net:

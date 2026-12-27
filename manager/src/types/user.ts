@@ -49,6 +49,7 @@ export interface UserListParams {
   search?: string;
   active?: boolean | "";
   organization_id?: number | "";
+  role_id?: number | "";
   reseller_id?: number | "";
   sort_by?: string;
   sort_desc?: boolean;

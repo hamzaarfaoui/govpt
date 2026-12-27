@@ -302,17 +302,24 @@ export function EntityCrmActivitiesTab({
       </div>
 
       {totalPages > 1 && (
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", alignItems: "center" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            gap: "0.5rem",
+            alignItems: "center",
+          }}
+        >
           <button
             type="button"
             className="btn-secondary"
             disabled={page <= 1 || loading}
             onClick={() => setPage((p) => p - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.85rem", color: "#475569" }}>
-            Page {page} / {totalPages}
+            {t("COMMON.PAGE_OF", { page, total: totalPages })}
           </span>
           <button
             type="button"
@@ -320,7 +327,7 @@ export function EntityCrmActivitiesTab({
             disabled={page >= totalPages || loading}
             onClick={() => setPage((p) => p + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}

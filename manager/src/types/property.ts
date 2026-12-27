@@ -1,10 +1,10 @@
 export const PROPERTY_STATUS_OPTIONS = [
-  { value: "PENDING", label: "En attente" },
-  { value: "ACTIVE", label: "Actif" },
-  { value: "APPROVED", label: "Approuvé" },
-  { value: "CONFIRMED", label: "Confirmé" },
-  { value: "CANCEL", label: "Annulé" },
-  { value: "SOLD", label: "Vendu)" },
+  { value: "PENDING", label: "PENDING", labelKey: "PROPERTY.STATUS_LABELS.PENDING" },
+  { value: "ACTIVE", label: "ACTIVE", labelKey: "PROPERTY.STATUS_LABELS.ACTIVE" },
+  { value: "APPROVED", label: "APPROVED", labelKey: "PROPERTY.STATUS_LABELS.APPROVED" },
+  { value: "CONFIRMED", label: "CONFIRMED", labelKey: "PROPERTY.STATUS_LABELS.CONFIRMED" },
+  { value: "CANCEL", label: "CANCEL", labelKey: "PROPERTY.STATUS_LABELS.CANCEL" },
+  { value: "SOLD", label: "SOLD)", labelKey: "PROPERTY.STATUS_LABELS.SOLD" },
 ] as const;
 
 export const PROPERTY_ORIGIN_DEFAULT = "CSS & MUNICIPALITY";

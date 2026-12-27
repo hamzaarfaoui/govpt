@@ -6,6 +6,7 @@ import organization from "./organization";
 import property from "./property";
 import role from "./role";
 import user from "./user";
+import crm from "./crm";
 
 export default {
   COMMON,
@@ -16,6 +17,7 @@ export default {
   AUCTION: auction,
   PROPERTY: property,
   CONTACT: contact,
+  CRM: crm,
   PERMISSIONS: {
     ...user.PERMISSIONS,
     ...organization.PERMISSIONS,
@@ -24,5 +26,6 @@ export default {
     ...auction.PERMISSIONS,
     ...property.PERMISSIONS,
     ...contact.PERMISSIONS,
+    ...crm.PERMISSIONS,
   },
 };

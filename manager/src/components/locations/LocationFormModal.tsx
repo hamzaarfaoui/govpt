@@ -67,7 +67,7 @@ export function LocationFormModal({
     setValidationError(null);
 
     if (organizationId === "") {
-      setValidationError("Veuillez sélectionner une organisation.");
+      setValidationError(t("LOCATION.ERROR_ORG_REQUIRED"));
       return;
     }
 
@@ -94,9 +94,7 @@ export function LocationFormModal({
       <div className="modal-card">
         <div className="modal-header">
           <h2 className="panel-title">
-            {isEdit
-              ? `${t("LOCATION.EDIT")} #${location?.id}`
-              : t("LOCATION.NEW")}
+            {isEdit ? `${t("LOCATION.EDIT")} #${location?.id}` : t("LOCATION.NEW")}
           </h2>
           <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
             {t("COMMON.CLOSE")}
@@ -147,7 +145,7 @@ export function LocationFormModal({
 
           <div className="form-group">
             <label className="form-label" htmlFor="loc-code">
-              Code localisation
+              {t("LOCATION.LOCATION_CODE")}
             </label>
             <input
               id="loc-code"
@@ -161,7 +159,7 @@ export function LocationFormModal({
 
           <div className="form-group">
             <label className="form-label" htmlFor="loc-excerpt">
-              Description / Extrait
+              {t("LOCATION.DESCRIPTION_EXCERPT")}
             </label>
             <textarea
               id="loc-excerpt"
@@ -180,7 +178,7 @@ export function LocationFormModal({
                   checked={isMunicipal}
                   onChange={(e) => setIsMunicipal(e.target.checked)}
                 />
-                <span>Municipalité (is_municipal)</span>
+                <span>{t("LOCATION.MUNICIPALITY_FLAG")}</span>
               </label>
             </div>
 
@@ -191,7 +189,7 @@ export function LocationFormModal({
                   checked={unorganizedTerritory}
                   onChange={(e) => setUnorganizedTerritory(e.target.checked)}
                 />
-                <span>Territoire non organisé (TNO)</span>
+                <span>{t("LOCATION.UNORGANIZED_TERRITORY_FLAG")}</span>
               </label>
             </div>
           </div>

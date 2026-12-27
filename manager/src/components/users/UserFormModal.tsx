@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { organizationsApi } from "../../api/organizations";
 import { rolesApi } from "../../api/roles";
+import { useI18n } from "../../i18n";
 import type { OrganizationItem } from "../../types/organization";
 import type { RoleItem } from "../../types/role";
 import type { UserCreatePayload, UserItem, UserUpdatePayload } from "../../types/user";
 
 interface UserFormModalProps {
   isOpen: boolean;
-  user: UserItem | null; // null = création, UserItem = édition
+  user: UserItem | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -22,10 +23,12 @@ export function UserFormModal({
   onClose,
   onSubmit,
 }: UserFormModalProps) {
+  const { t } = useI18n();
   const isEdit = Boolean(user);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [firstname, setFirstname] = useState("");
   const [lastname, setLastname] = useState("");
   const [phone, setPhone] = useState("");
@@ -36,6 +39,7 @@ export function UserFormModal({
   const [roleId, setRoleId] = useState<number | "">("");
   const [active, setActive] = useState(true);
   const [isStaff, setIsStaff] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(false);
@@ -66,6 +70,7 @@ export function UserFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    setLocalError(null);
     if (user) {
       const userWithRoles = user as UserItem & { roles?: Array<{ id: number }> };
       const firstRoleId =
@@ -74,6 +79,7 @@ export function UserFormModal({
           : "";
       setEmail(user.email);
       setPassword("");
+      setConfirmPassword("");
       setFirstname(user.firstname ?? "");
       setLastname(user.lastname ?? "");
       setPhone(user.phone ?? "");
@@ -87,6 +93,7 @@ export function UserFormModal({
     } else {
       setEmail("");
       setPassword("");
+      setConfirmPassword("");
       setFirstname("");
       setLastname("");
       setPhone("");
@@ -139,6 +146,22 @@ export function UserFormModal({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    setLocalError(null);
+
+    const trimmedPassword = password.trim();
+    const trimmedConfirm = confirmPassword.trim();
+
+    if (!isEdit && !trimmedPassword) {
+      setLocalError(t("USER.PASSWORD_REQUIRED"));
+      return;
+    }
+
+    if (trimmedPassword || trimmedConfirm) {
+      if (trimmedPassword !== trimmedConfirm) {
+        setLocalError(t("USER.PASSWORD_MISMATCH"));
+        return;
+      }
+    }
 
     const normalizedRoleIds = roleId === "" ? [] : [Number(roleId)];
 
@@ -158,13 +181,13 @@ export function UserFormModal({
     if (isEdit && user) {
       const updatePayload: UserUpdatePayload = {
         ...baseFields,
-        ...(password.trim() ? { password: password.trim() } : {}),
+        ...(trimmedPassword ? { password: trimmedPassword } : {}),
       };
       await onSubmit(updatePayload, user.id);
     } else {
       const createPayload: UserCreatePayload = {
         ...baseFields,
-        password: password.trim(),
+        password: trimmedPassword,
         organization_id: organizationId === "" ? null : Number(organizationId),
         reseller_id: 3,
       };
@@ -174,26 +197,30 @@ export function UserFormModal({
 
   const lockedOrganizationLabel =
     organizations.find((o) => o.id === Number(organizationId))?.name ||
-    (organizationId ? `Organisation #${organizationId}` : "Aucune organisation");
+    (organizationId ? `${t("USER.ORGANIZATION")} #${organizationId}` : t("USER.NO_ORGANIZATION"));
+
+  const displayError = localError || errorMessage;
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-card">
         <div className="modal-header">
           <h2 className="panel-title">
-            {isEdit ? `Modifier l'utilisateur #${user?.id}` : "Nouvel utilisateur"}
+            {isEdit ? `${t("USER.EDIT")} #${user?.id}` : t("USER.NEW")}
           </h2>
           <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
-            Fermer
+            {t("COMMON.CLOSE")}
           </button>
         </div>
 
-        {errorMessage && <div className="login-error">{errorMessage}</div>}
+        {displayError && <div className="login-error">{displayError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label" htmlFor="user-firstname">Prénom</label>
+              <label className="form-label" htmlFor="user-firstname">
+                {t("USER.FIRSTNAME")}
+              </label>
               <input
                 id="user-firstname"
                 className="form-input"
@@ -204,7 +231,9 @@ export function UserFormModal({
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="user-lastname">Nom</label>
+              <label className="form-label" htmlFor="user-lastname">
+                {t("USER.LASTNAME")}
+              </label>
               <input
                 id="user-lastname"
                 className="form-input"
@@ -215,22 +244,24 @@ export function UserFormModal({
             </div>
           </div>
 
+          <div className="form-group">
+            <label className="form-label" htmlFor="user-email">
+              {t("USER.EMAIL")} *
+            </label>
+            <input
+              id="user-email"
+              className="form-input"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label" htmlFor="user-email">E-mail *</label>
-              <input
-                id="user-email"
-                className="form-input"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
               <label className="form-label" htmlFor="user-password">
-                {isEdit ? "Nouveau mot de passe (optionnel)" : "Mot de passe *"}
+                {isEdit ? t("USER.NEW_PASSWORD_OPTIONAL") : `${t("USER.PASSWORD")} *`}
               </label>
               <input
                 id="user-password"
@@ -241,12 +272,26 @@ export function UserFormModal({
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="user-confirm-password">
+                {isEdit ? t("USER.REENTERPEPASSWORD") : `${t("USER.REENTERPEPASSWORD")} *`}
+              </label>
+              <input
+                id="user-confirm-password"
+                className="form-input"
+                type="password"
+                required={!isEdit || password.length > 0}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="user-organization">
-                Organisation {!isEdit && "*"}
+                {isEdit ? t("USER.ORGANIZATION") : t("USER.ORGANIZATION_REQUIRED_LABEL")}
               </label>
               {isEdit ? (
                 <input
@@ -268,8 +313,8 @@ export function UserFormModal({
                 >
                   <option value="">
                     {loadingOrgs
-                      ? "Chargement des organisations..."
-                      : "-- Sélectionner une organisation --"}
+                      ? t("USER.LOADING_ORGANIZATIONS")
+                      : t("USER.SELECT_ORGANIZATION")}
                   </option>
                   {organizations.map((org) => (
                     <option key={org.id} value={org.id}>
@@ -282,7 +327,7 @@ export function UserFormModal({
 
             <div className="form-group">
               <label className="form-label" htmlFor="user-role">
-                Rôle de l&apos;organisation
+                {t("USER.ROLE")}
               </label>
               <select
                 id="user-role"
@@ -293,10 +338,10 @@ export function UserFormModal({
               >
                 <option value="">
                   {!organizationId
-                    ? "-- Sélectionnez d'abord une organisation --"
+                    ? t("USER.SELECT_ORG_FIRST_ROLE")
                     : loadingRoles
-                      ? "Chargement des rôles..."
-                      : "-- Aucun rôle / Sélectionner un rôle --"}
+                      ? t("USER.LOADING_ROLES")
+                      : t("USER.NO_ROLE_SELECTED")}
                 </option>
                 {roles.map((role) => (
                   <option key={role.id} value={role.id}>
@@ -309,7 +354,9 @@ export function UserFormModal({
 
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label" htmlFor="user-locale">Langue</label>
+              <label className="form-label" htmlFor="user-locale">
+                {t("USER.LOCALE")}
+              </label>
               <select
                 id="user-locale"
                 className="form-input"
@@ -322,7 +369,9 @@ export function UserFormModal({
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="user-phone">Téléphone</label>
+              <label className="form-label" htmlFor="user-phone">
+                {t("USER.PHONE")}
+              </label>
               <input
                 id="user-phone"
                 className="form-input"
@@ -335,7 +384,9 @@ export function UserFormModal({
 
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label" htmlFor="user-company">Entreprise</label>
+              <label className="form-label" htmlFor="user-company">
+                {t("USER.COMPANY")}
+              </label>
               <input
                 id="user-company"
                 className="form-input"
@@ -346,7 +397,9 @@ export function UserFormModal({
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="user-job">Poste</label>
+              <label className="form-label" htmlFor="user-job">
+                {t("USER.JOB_TITLE")}
+              </label>
               <input
                 id="user-job"
                 className="form-input"
@@ -364,7 +417,7 @@ export function UserFormModal({
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
               />
-              Compte actif
+              {t("USER.ACTIVE_ACCOUNT")}
             </label>
 
             <label className="check-label">
@@ -373,16 +426,16 @@ export function UserFormModal({
                 checked={isStaff}
                 onChange={(e) => setIsStaff(e.target.checked)}
               />
-              Membre staff
+              {t("USER.IS_STAFF")}
             </label>
           </div>
 
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
-              Annuler
+              {t("COMMON.CANCEL")}
             </button>
             <button type="submit" className="btn-primary" disabled={submitting}>
-              {submitting ? "Enregistrement..." : isEdit ? "Mettre à jour" : "Créer"}
+              {submitting ? t("USER.SAVING") : isEdit ? t("COMMON.UPDATE") : t("COMMON.CREATE")}
             </button>
           </div>
         </form>
