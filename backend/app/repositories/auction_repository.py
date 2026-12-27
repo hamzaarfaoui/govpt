@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import or_, text
+from sqlalchemy import and_, or_, text
 
 from app.models.auction import Auction
 from app.repositories.base_repository import BaseRepository
@@ -90,4 +90,63 @@ class AuctionRepository(BaseRepository[Auction]):
             sort_by=sort_by,
             sort_desc=sort_desc,
             custom_query=query,
+        )
+
+    def list_public(
+        self,
+        page: int = 1,
+        per_page: int = 20,
+        search: str | None = None,
+        organization_id: int | None = None,
+        auction_type: str | None = None,
+        object_type: str | None = None,
+        statuses: list[str] | tuple[str, ...] | None = None,
+    ) -> tuple[list[Auction], int]:
+        query = self.get_base_query()
+
+        if organization_id is not None:
+            query = query.filter(Auction.organization_id == organization_id)
+
+        if auction_type and auction_type.strip():
+            query = query.filter(Auction.auction_type == auction_type.strip())
+
+        if object_type and object_type.strip():
+            query = query.filter(Auction.object_type == object_type.strip())
+
+        if statuses:
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            status_clauses = []
+            for raw in statuses:
+                s = raw.strip().lower()
+                if s == "completed":
+                    status_clauses.append(Auction.end_at < now)
+                elif s == "ongoing":
+                    status_clauses.append(
+                        and_(Auction.start_at <= now, Auction.end_at >= now)
+                    )
+                elif s == "soon":
+                    status_clauses.append(Auction.start_at > now)
+            if status_clauses:
+                query = query.filter(or_(*status_clauses))
+
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            filters = [Auction.name.ilike(term)]
+            if hasattr(Auction, "slug"):
+                filters.append(Auction.slug.ilike(term))
+            if hasattr(Auction, "city"):
+                filters.append(Auction.city.ilike(term))
+            query = query.filter(or_(*filters))
+
+        return self.paginate(
+            page=page,
+            per_page=per_page,
+            custom_query=query,
+        )
+
+    def get_public_by_id(self, auction_id: int) -> Auction | None:
+        return (
+            self.get_base_query()
+            .filter(Auction.id == auction_id)
+            .first()
         )

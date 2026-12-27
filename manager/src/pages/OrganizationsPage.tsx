@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { organizationsApi } from "../api/organizations";
 import { OrganizationFormModal } from "../components/organizations/OrganizationFormModal";
 import { useI18n } from "../i18n";
@@ -72,12 +73,12 @@ export function OrganizationsPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des organisations."));
+        setPageError(extractErrorMessage(err, t("ORGANIZATION.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search]
+    [meta.per_page, search, t]
   );
 
   useEffect(() => {
@@ -135,16 +136,14 @@ export function OrganizationsPage() {
       setEditingOrg(null);
       await fetchOrganizations(meta.page);
     } catch (err) {
-      setModalError(
-        extractErrorMessage(err, "Erreur lors de l'enregistrement de l'organisation.")
-      );
+      setModalError(extractErrorMessage(err, t("ORGANIZATION.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleDeleteOrganization(org: OrganizationItem) {
-    if (!window.confirm(`Supprimer l'organisation "${org.name}" ?`)) return;
+    if (!window.confirm(t("ORGANIZATION.DELETE_CONFIRM", { name: org.name }))) return;
 
     setDeletingId(org.id);
     setPageError(null);
@@ -152,10 +151,10 @@ export function OrganizationsPage() {
 
     try {
       await organizationsApi.remove(org.id);
-      setActionNotice(`Organisation "${org.name}" supprimée.`);
+      setActionNotice(t("ORGANIZATION.DELETE_SUCCESS", { name: org.name }));
       await fetchOrganizations(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Impossible de supprimer cette organisation."));
+      setPageError(extractErrorMessage(err, t("ORGANIZATION.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -186,7 +185,7 @@ export function OrganizationsPage() {
             {t("ORGANIZATION.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des organisations ({meta.total} au total)
+            {t("ORGANIZATION.MANAGE_ORGANIZATIONS", { total: meta.total })}
           </p>
         </div>
 
@@ -239,12 +238,11 @@ export function OrganizationsPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
               <th>{t("ORGANIZATION.NAME")}</th>
               <th>{t("ORGANIZATION.EMAIL")}</th>
               <th>{t("ORGANIZATION.PHONE")}</th>
               <th>{t("ORGANIZATION.ADDRESS")}</th>
-              <th>Statut</th>
+              <th>{t("COMMON.STATUS")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
@@ -255,7 +253,7 @@ export function OrganizationsPage() {
               </tr>
             ) : organizations.length === 0 ? (
               <tr>
-                <td colSpan={7}>Aucune organisation trouvée.</td>
+                <td colSpan={7}>{t("ORGANIZATION.NO_RESULTS")}</td>
               </tr>
             ) : (
               organizations.map((org) => {
@@ -265,7 +263,6 @@ export function OrganizationsPage() {
 
                 return (
                   <tr key={org.id}>
-                    <td>{org.id}</td>
                     <td>
                       <strong>{org.name}</strong>
                     </td>
@@ -282,7 +279,7 @@ export function OrganizationsPage() {
                           color: org.active === false ? "#991b1b" : "#166534",
                         }}
                       >
-                        {org.active === false ? "Inactif" : "Actif"}
+                        {org.active === false ? t("COMMON.INACTIVE") : t("COMMON.ACTIVE")}
                       </span>
                     </td>
                     <td>
@@ -293,7 +290,7 @@ export function OrganizationsPage() {
                           onClick={() => openEditModal(org)}
                           disabled={deletingId === org.id}
                         >
-                          {t("COMMON.EDIT")}
+                          <Pencil size={16} />
                         </button>
                         <button
                           type="button"
@@ -301,7 +298,7 @@ export function OrganizationsPage() {
                           onClick={() => handleDeleteOrganization(org)}
                           disabled={deletingId === org.id}
                         >
-                          {deletingId === org.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                          {deletingId === org.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                         </button>
                       </div>
                     </td>
@@ -329,7 +326,7 @@ export function OrganizationsPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchOrganizations(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -340,7 +337,7 @@ export function OrganizationsPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchOrganizations(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}

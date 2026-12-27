@@ -18,6 +18,9 @@ function buildUsersQuery(params: UserListParams): string {
   if (params.organization_id !== "" && params.organization_id !== undefined) {
     query.set("organization_id", String(params.organization_id));
   }
+  if (params.role_id !== "" && params.role_id !== undefined) {
+    query.set("role_id", String(params.role_id));
+  }
   if (params.reseller_id !== "" && params.reseller_id !== undefined) {
     query.set("reseller_id", String(params.reseller_id));
   }

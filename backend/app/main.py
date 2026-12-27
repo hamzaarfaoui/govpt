@@ -8,6 +8,18 @@ from app.core.config import settings
 from app.core.database import engine
 from app.core.logging_config import logger
 from app.routers import auth, users, roles, organizations, locations, auctions, properties, contacts, crm_activities
+from app.routers import (
+    auth,
+    users,
+    roles,
+    organizations,
+    locations,
+    auctions,
+    properties,
+    contacts,
+    crm_activities,
+)
+from app.routers.public import public_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -68,3 +80,4 @@ app.include_router(auctions.router, prefix=settings.API_V1_PREFIX)
 app.include_router(properties.router, prefix=settings.API_V1_PREFIX)
 app.include_router(contacts.router, prefix=settings.API_V1_PREFIX)
 app.include_router(crm_activities.router, prefix=settings.API_V1_PREFIX)
+app.include_router(public_router, prefix=settings.API_V1_PREFIX)

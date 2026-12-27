@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { crmApi } from "../api/crm";
 import { contactsApi } from "../api/contacts";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
+import { useAuth } from "../auth/AuthContext";
 import { ContactFormModal } from "../components/contacts/ContactFormModal";
 import { ContactViewModal } from "../components/contacts/ContactViewModal";
 import {
@@ -54,6 +56,9 @@ function formatContactDisplayName(contact: ContactItem): string {
 
 export function ContactsPage() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
 
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -127,7 +132,11 @@ export function ContactsPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           city: cityFilter.trim() || undefined,
           uncollected_taxes:
             uncollectedTaxesFilter === "" ? undefined : uncollectedTaxesFilter === "true",
@@ -142,12 +151,21 @@ export function ContactsPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des contacts."));
+        setPageError(extractErrorMessage(err, t("CONTACT.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, cityFilter, uncollectedTaxesFilter]
+    [
+      meta.per_page,
+      search,
+      isOrgScoped,
+      userOrgId,
+      selectedOrgId,
+      cityFilter,
+      uncollectedTaxesFilter,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -211,7 +229,7 @@ export function ContactsPage() {
       setEditingContact(null);
       await fetchContacts(meta.page);
     } catch (err) {
-      setModalError(extractErrorMessage(err, "Erreur lors de l'enregistrement du contact."));
+      setModalError(extractErrorMessage(err, t("CONTACT.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
@@ -219,7 +237,7 @@ export function ContactsPage() {
 
   async function handleDeleteContact(contact: ContactItem) {
     const label = formatContactDisplayName(contact);
-    if (!window.confirm(`Supprimer le contact "${label}" ?`)) return;
+    if (!window.confirm(t("CONTACT.DELETE_CONFIRM", { name: label }))) return;
 
     setDeletingId(contact.id);
     setPageError(null);
@@ -227,10 +245,10 @@ export function ContactsPage() {
 
     try {
       await contactsApi.remove(contact.id, true);
-      setActionNotice(`Contact "${label}" supprimé.`);
+      setActionNotice(t("CONTACT.DELETE_SUCCESS", { name: label }));
       await fetchContacts(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Impossible de supprimer ce contact."));
+      setPageError(extractErrorMessage(err, t("CONTACT.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -259,10 +277,10 @@ export function ContactsPage() {
     try {
       if (activityId !== undefined) {
         await crmApi.update(activityId, payload as CrmActivityUpdatePayload);
-        setActionNotice(`Activité CRM #${activityId} mise à jour.`);
+        setActionNotice(t("CONTACT.CRM_UPDATED", { id: activityId }));
       } else {
         await crmApi.create(payload as CrmActivityCreatePayload);
-        setActionNotice("Activité CRM créée.");
+        setActionNotice(t("CONTACT.CRM_CREATED"));
       }
       setCrmRefreshToken((n) => n + 1);
       setCrmModal({
@@ -276,7 +294,7 @@ export function ContactsPage() {
       setCrmModal((prev) => ({
         ...prev,
         submitting: false,
-        error: extractErrorMessage(err, "Erreur lors de l'enregistrement de l'activité CRM."),
+        error: extractErrorMessage(err, t("CONTACT.CRM_SAVE_ERROR")),
       }));
     }
   }
@@ -285,6 +303,8 @@ export function ContactsPage() {
     const found = organizations.find((o) => o.id === orgId);
     return found ? found.name : `${t("CONTACT.ORGANIZATION")} #${orgId}`;
   }
+
+  const colSpan = isOrgScoped ? 6 : 7;
 
   return (
     <div
@@ -311,7 +331,7 @@ export function ContactsPage() {
             {t("CONTACT.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des contacts / propriétaires ({meta.total} au total)
+            {t("CONTACT.MANAGE_CONTACTS", { total: meta.total })}
           </p>
         </div>
 
@@ -335,30 +355,32 @@ export function ContactsPage() {
           type="text"
           className="form-input"
           style={{ flex: 1, minWidth: "200px" }}
-          placeholder={`${t("COMMON.SEARCH")} (nom, entreprise, courriel, téléphone)...`}
+          placeholder={`${t("COMMON.SEARCH")} (${t("CONTACT.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "210px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">Toutes les organisations</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "210px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("CONTACT.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <input
           type="text"
           className="form-input"
           style={{ width: "160px" }}
-          placeholder="Ville"
+          placeholder={t("CONTACT.CITY")}
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
         />
@@ -371,9 +393,9 @@ export function ContactsPage() {
             setUncollectedTaxesFilter(e.target.value as "" | "true" | "false")
           }
         >
-          <option value="">Taxes (tous)</option>
-          <option value="true">Taxes impayées</option>
-          <option value="false">Sans taxes impayées</option>
+          <option value="">{t("CONTACT.TAXES_ALL")}</option>
+          <option value="true">{t("CONTACT.TAXES_UNPAID")}</option>
+          <option value="false">{t("CONTACT.TAXES_PAID")}</option>
         </select>
 
         <button type="submit" className="btn-secondary">
@@ -401,33 +423,31 @@ export function ContactsPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Contact / Entreprise</th>
-              <th>{t("CONTACT.ORGANIZATION")}</th>
-              <th>Courriel</th>
-              <th>Téléphone</th>
-              <th>Ville</th>
-              <th>Taxes</th>
+              <th>{t("CONTACT.NAME")}</th>
+              {!isOrgScoped && <th>{t("CONTACT.ORGANIZATION")}</th>}
+              <th>{t("CONTACT.EMAIL")}</th>
+              <th>{t("CONTACT.PHONE")}</th>
+              <th>{t("CONTACT.CITY")}</th>
+              <th>{t("CONTACT.TAXES")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : contacts.length === 0 ? (
               <tr>
-                <td colSpan={8}>Aucun contact trouvé.</td>
+                <td colSpan={colSpan}>{t("CONTACT.NO_RESULTS")}</td>
               </tr>
             ) : (
               contacts.map((contact) => (
                 <tr key={contact.id}>
-                  <td>{contact.id}</td>
                   <td>
                     <strong>{formatContactDisplayName(contact)}</strong>
                   </td>
-                  <td>{getOrganizationName(contact.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(contact.organization_id)}</td>}
                   <td>{contact.email || "—"}</td>
                   <td>{contact.phone || "—"}</td>
                   <td>{contact.city || "—"}</td>
@@ -442,7 +462,7 @@ export function ContactsPage() {
                           color: "#991b1b",
                         }}
                       >
-                        Impayées
+                        {t("CONTACT.UNPAID_BADGE")}
                       </span>
                     ) : (
                       "—"
@@ -452,27 +472,33 @@ export function ContactsPage() {
                     <div style={{ display: "flex", gap: "0.4rem" }}>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-icon"
                         onClick={() => openViewModal(contact)}
                         disabled={deletingId === contact.id}
+                        title={t("CONTACT.VIEW_SHEET")}
+                        aria-label={t("CONTACT.VIEW_SHEET")}
                       >
-                        Voir / Fiche
+                        <Eye size={16} />
                       </button>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-icon"
                         onClick={() => openEditModal(contact)}
                         disabled={deletingId === contact.id}
+                        title={t("COMMON.EDIT")}
+                        aria-label={t("COMMON.EDIT")}
                       >
-                        {t("COMMON.EDIT")}
+                        <Pencil size={16} />
                       </button>
                       <button
                         type="button"
-                        className="btn-danger"
+                        className="btn-danger btn-icon"
                         onClick={() => handleDeleteContact(contact)}
                         disabled={deletingId === contact.id}
+                        title={t("COMMON.DELETE")}
+                        aria-label={t("COMMON.DELETE")}
                       >
-                        {deletingId === contact.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                        {deletingId === contact.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                       </button>
                     </div>
                   </td>
@@ -499,7 +525,7 @@ export function ContactsPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchContacts(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -510,7 +536,7 @@ export function ContactsPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchContacts(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}

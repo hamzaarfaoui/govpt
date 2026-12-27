@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { auctionsApi } from "../api/auctions";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
+import { useAuth } from "../auth/AuthContext";
 import { AuctionFormModal } from "../components/auctions/AuctionFormModal";
 import { useI18n } from "../i18n";
 import { AUCTION_TYPE_OPTIONS } from "../types/auction";
@@ -26,11 +28,11 @@ function extractErrorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-function formatDateTime(value?: string | null): string {
+function formatDateTime(value?: string | null, locale = "fr-CA"): string {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString("fr-CA", {
+  return d.toLocaleString(locale, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -45,7 +47,11 @@ function formatAuctionType(value: string): string {
 }
 
 export function AuctionsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
+  const dateLocale = locale === "en" ? "en-CA" : "fr-CA";
 
   const [auctions, setAuctions] = useState<AuctionItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -108,7 +114,11 @@ export function AuctionsPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           auction_type: auctionTypeFilter.trim() || undefined,
         });
         setAuctions(res.items ?? []);
@@ -121,12 +131,12 @@ export function AuctionsPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des enchères."));
+        setPageError(extractErrorMessage(err, t("AUCTION.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, auctionTypeFilter]
+    [meta.per_page, search, isOrgScoped, userOrgId, selectedOrgId, auctionTypeFilter, t]
   );
 
   useEffect(() => {
@@ -184,14 +194,14 @@ export function AuctionsPage() {
       setEditingAuction(null);
       await fetchAuctions(meta.page);
     } catch (err) {
-      setModalError(extractErrorMessage(err, "Erreur lors de l'enregistrement de l'enchère."));
+      setModalError(extractErrorMessage(err, t("AUCTION.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleDeleteAuction(auction: AuctionItem) {
-    if (!window.confirm(`Supprimer l'enchère "${auction.name}" ?`)) return;
+    if (!window.confirm(t("AUCTION.DELETE_CONFIRM", { name: auction.name }))) return;
 
     setDeletingId(auction.id);
     setPageError(null);
@@ -199,10 +209,10 @@ export function AuctionsPage() {
 
     try {
       await auctionsApi.remove(auction.id, true);
-      setActionNotice(`Enchère "${auction.name}" supprimée.`);
+      setActionNotice(t("AUCTION.DELETE_SUCCESS", { name: auction.name }));
       await fetchAuctions(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Impossible de supprimer cette enchère."));
+      setPageError(extractErrorMessage(err, t("AUCTION.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -212,6 +222,8 @@ export function AuctionsPage() {
     const found = organizations.find((o) => o.id === orgId);
     return found ? found.name : `${t("AUCTION.ORGANIZATION")} #${orgId}`;
   }
+
+  const colSpan = isOrgScoped ? 6 : 7;
 
   return (
     <div
@@ -238,7 +250,7 @@ export function AuctionsPage() {
             {t("AUCTION.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des encans ({meta.total} au total)
+            {t("AUCTION.MANAGE_AUCTIONS", { total: meta.total })}
           </p>
         </div>
 
@@ -262,30 +274,32 @@ export function AuctionsPage() {
           type="text"
           className="form-input"
           style={{ flex: 1, minWidth: "220px" }}
-          placeholder={`${t("COMMON.SEARCH")} (${t("AUCTION.NAME")}, slug)...`}
+          placeholder={`${t("COMMON.SEARCH")} (${t("AUCTION.NAME")}, ${t("AUCTION.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "220px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">Toutes les organisations</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "220px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("AUCTION.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <input
           type="text"
           className="form-input"
           style={{ width: "190px" }}
-          placeholder="Type d'enchère"
+          placeholder={t("AUCTION.TYPE_PLACEHOLDER")}
           value={auctionTypeFilter}
           onChange={(e) => setAuctionTypeFilter(e.target.value)}
         />
@@ -315,29 +329,27 @@ export function AuctionsPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
               <th>{t("AUCTION.NAME")}</th>
-              <th>{t("AUCTION.ORGANIZATION")}</th>
-              <th>Type</th>
-              <th>Pré-ouverture</th>
-              <th>Début</th>
-              <th>Fin</th>
+              {!isOrgScoped && <th>{t("AUCTION.ORGANIZATION")}</th>}
+              <th>{t("AUCTION.TYPE")}</th>
+              <th>{t("AUCTION.PRE_OPENING")}</th>
+              <th>{t("AUCTION.START")}</th>
+              <th>{t("AUCTION.END")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : auctions.length === 0 ? (
               <tr>
-                <td colSpan={8}>Aucune enchère trouvée.</td>
+                <td colSpan={colSpan}>{t("AUCTION.NO_RESULTS")}</td>
               </tr>
             ) : (
               auctions.map((auction) => (
                 <tr key={auction.id}>
-                  <td>{auction.id}</td>
                   <td>
                     <strong>{auction.name}</strong>
                     {auction.object_type && (
@@ -346,28 +358,32 @@ export function AuctionsPage() {
                       </div>
                     )}
                   </td>
-                  <td>{getOrganizationName(auction.organization_id)}</td>
-                  <td>{auction.auction_type}</td>
-                  <td>{formatDateTime(auction.pre_opening_at)}</td>
-                  <td>{formatDateTime(auction.start_at)}</td>
-                  <td>{formatDateTime(auction.end_at)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(auction.organization_id)}</td>}
+                  <td>{formatAuctionType(auction.auction_type)}</td>
+                  <td>{formatDateTime(auction.pre_opening_at, dateLocale)}</td>
+                  <td>{formatDateTime(auction.start_at, dateLocale)}</td>
+                  <td>{formatDateTime(auction.end_at, dateLocale)}</td>
                   <td>
                     <div style={{ display: "flex", gap: "0.4rem" }}>
                       <button
                         type="button"
-                        className="btn-secondary"
+                        className="btn-secondary btn-icon"
                         onClick={() => openEditModal(auction)}
                         disabled={deletingId === auction.id}
+                        title={t("COMMON.EDIT")}
+                        aria-label={t("COMMON.EDIT")}
                       >
-                        {t("COMMON.EDIT")}
+                        <Pencil size={16} />
                       </button>
                       <button
                         type="button"
-                        className="btn-danger"
+                        className="btn-danger btn-icon"
                         onClick={() => handleDeleteAuction(auction)}
                         disabled={deletingId === auction.id}
+                        title={t("COMMON.DELETE")}
+                        aria-label={t("COMMON.DELETE")}
                       >
-                        {deletingId === auction.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                        {deletingId === auction.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                       </button>
                     </div>
                   </td>
@@ -394,7 +410,7 @@ export function AuctionsPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchAuctions(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -405,7 +421,7 @@ export function AuctionsPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchAuctions(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}
