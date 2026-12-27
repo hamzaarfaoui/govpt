@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { crmApi } from "../api/crm";
 import { useAuth } from "../auth/AuthContext";
 import { auctionsApi } from "../api/auctions";
@@ -13,6 +14,7 @@ import {
 import { PropertyFormModal } from "../components/properties/PropertyFormModal";
 import { PropertyImportModal } from "../components/properties/PropertyImportModal";
 import { PropertyViewModal } from "../components/properties/PropertyViewModal";
+import { PropertyStatusBadge } from "../components/properties/PropertyStatusBadge";
 import { useI18n } from "../i18n";
 import type { AuctionItem } from "../types/auction";
 import type { ContactItem } from "../types/contact";
@@ -61,7 +63,9 @@ function mergeById<T extends { id: number }>(prev: T[], incoming: T[]): T[] {
 
 export function PropertiesPage() {
   const { t } = useI18n();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
 
   const [properties, setProperties] = useState<PropertyItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -84,6 +88,11 @@ export function PropertiesPage() {
   const [selectedOrgId, setSelectedOrgId] = useState<number | "">("");
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | "">("");
   const [statusFilter, setStatusFilter] = useState("");
+
+  const getStatusLabel = (item: (typeof PROPERTY_STATUS_OPTIONS)[number]): string => {
+    const translated = t(item.labelKey);
+    return translated === item.labelKey ? item.label : translated;
+  };
 
   const [loading, setLoading] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -169,7 +178,11 @@ export function PropertiesPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           auction_id: selectedAuctionId === "" ? undefined : Number(selectedAuctionId),
           status: statusFilter || undefined,
         });
@@ -183,12 +196,21 @@ export function PropertiesPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des propriétés."));
+        setPageError(extractErrorMessage(err, t("PROPERTY.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, selectedAuctionId, statusFilter]
+    [
+      meta.per_page,
+      search,
+      isOrgScoped,
+      userOrgId,
+      selectedOrgId,
+      selectedAuctionId,
+      statusFilter,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -276,14 +298,15 @@ export function PropertiesPage() {
       setEditingProperty(null);
       await fetchProperties(meta.page);
     } catch (err) {
-      setModalError(extractErrorMessage(err, "Erreur lors de l'enregistrement de la propriété."));
+      setModalError(extractErrorMessage(err, t("PROPERTY.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleDeleteProperty(prop: PropertyItem) {
-    if (!window.confirm(`Supprimer la propriété "${prop.property_number}" ?`)) return;
+    const label = String(prop.property_number ?? prop.id);
+    if (!window.confirm(t("PROPERTY.DELETE_CONFIRM", { number: label }))) return;
 
     setDeletingId(prop.id);
     setPageError(null);
@@ -291,10 +314,10 @@ export function PropertiesPage() {
 
     try {
       await propertiesApi.remove(prop.id, true);
-      setActionNotice(`Propriété "${prop.property_number}" supprimée.`);
+      setActionNotice(t("PROPERTY.DELETE_SUCCESS", { number: label }));
       await fetchProperties(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Impossible de supprimer cette propriété."));
+      setPageError(extractErrorMessage(err, t("PROPERTY.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -323,10 +346,10 @@ export function PropertiesPage() {
     try {
       if (activityId !== undefined) {
         await crmApi.update(activityId, payload as CrmActivityUpdatePayload);
-        setActionNotice(`Activité CRM #${activityId} mise à jour.`);
+        setActionNotice(t("PROPERTY.CRM_UPDATED", { id: activityId }));
       } else {
         await crmApi.create(payload as CrmActivityCreatePayload);
-        setActionNotice("Activité CRM créée.");
+        setActionNotice(t("PROPERTY.CRM_CREATED"));
       }
       setCrmRefreshToken((n) => n + 1);
       setCrmModal({
@@ -340,7 +363,7 @@ export function PropertiesPage() {
       setCrmModal((prev) => ({
         ...prev,
         submitting: false,
-        error: extractErrorMessage(err, "Erreur lors de l'enregistrement de l'activité CRM."),
+        error: extractErrorMessage(err, t("PROPERTY.CRM_SAVE_ERROR")),
       }));
     }
   }
@@ -353,8 +376,10 @@ export function PropertiesPage() {
   function getAuctionName(aucId?: number | null): string {
     if (!aucId) return "—";
     const found = auctions.find((a) => a.id === aucId);
-    return found ? found.name : `Encan #${aucId}`;
+    return found ? found.name : t("PROPERTY.AUCTION_FALLBACK", { id: aucId });
   }
+
+  const colSpan = isOrgScoped ? 5 : 6;
 
   return (
     <div
@@ -381,7 +406,7 @@ export function PropertiesPage() {
             {t("PROPERTY.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Gestion des propriétés ({meta.total} au total)
+            {t("PROPERTY.MANAGE_PROPERTIES", { total: meta.total })}
           </p>
         </div>
 
@@ -392,7 +417,7 @@ export function PropertiesPage() {
               className="btn-secondary"
               onClick={() => setImportModalOpen(true)}
             >
-              Importer des propriétés
+              {t("PROPERTY.IMPORT")}
             </button>
           )}
           <button type="button" className="btn-primary" onClick={openCreateModal}>
@@ -416,24 +441,26 @@ export function PropertiesPage() {
           type="text"
           className="form-input"
           style={{ flex: 1, minWidth: "200px" }}
-          placeholder={`${t("COMMON.SEARCH")} (matricule, ville, adresse)...`}
+          placeholder={`${t("COMMON.SEARCH")} (${t("PROPERTY.SEARCH_PLACEHOLDER")})...`}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "200px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">Toutes les organisations</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "200px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("PROPERTY.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="form-input"
@@ -441,7 +468,7 @@ export function PropertiesPage() {
           value={selectedAuctionId}
           onChange={(e) => setSelectedAuctionId(e.target.value ? Number(e.target.value) : "")}
         >
-          <option value="">Tous les encans</option>
+          <option value="">{t("PROPERTY.ALL_AUCTIONS")}</option>
           {auctions.map((auc) => (
             <option key={auc.id} value={auc.id}>
               {auc.name}
@@ -455,10 +482,10 @@ export function PropertiesPage() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <option value="">Tous les statuts</option>
+          <option value="">{t("PROPERTY.ALL_STATUSES")}</option>
           {PROPERTY_STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {getStatusLabel(opt)}
             </option>
           ))}
         </select>
@@ -488,34 +515,32 @@ export function PropertiesPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Matricule</th>
-              <th>Statut</th>
-              <th>Encan</th>
-              <th>{t("PROPERTY.ORGANIZATION")}</th>
-              <th>Ville</th>
+              <th>{t("PROPERTY.PROPERTY_NUMBER")}</th>
+              <th>{t("COMMON.STATUS")}</th>
+              <th>{t("PROPERTY.AUCTION")}</th>
+              {!isOrgScoped && <th>{t("PROPERTY.ORGANIZATION")}</th>}
+              <th>{t("PROPERTY.CITY")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : properties.length === 0 ? (
               <tr>
-                <td colSpan={7}>Aucune propriété trouvée.</td>
+                <td colSpan={colSpan}>{t("PROPERTY.NO_RESULTS")}</td>
               </tr>
             ) : (
               properties.map((prop) => (
                 <tr key={prop.id}>
-                  <td>{prop.id}</td>
                   <td>
                     <strong>{prop.property_number || "—"}</strong>
                   </td>
-                  <td>{prop.status || "—"}</td>
+                  <td><PropertyStatusBadge status={prop.status} /></td>
                   <td>{getAuctionName(prop.auction_id)}</td>
-                  <td>{getOrganizationName(prop.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(prop.organization_id)}</td>}
                   <td>{prop.city || "—"}</td>
                   <td>
                     <div style={{ display: "flex", gap: "0.4rem" }}>
@@ -525,7 +550,7 @@ export function PropertiesPage() {
                         onClick={() => openViewModal(prop)}
                         disabled={deletingId === prop.id}
                       >
-                        Voir / Fiche
+                        <Eye size={16} />
                       </button>
                       <button
                         type="button"
@@ -533,7 +558,7 @@ export function PropertiesPage() {
                         onClick={() => openEditModal(prop)}
                         disabled={deletingId === prop.id}
                       >
-                        {t("COMMON.EDIT")}
+                        <Pencil size={16} />
                       </button>
                       <button
                         type="button"
@@ -541,7 +566,7 @@ export function PropertiesPage() {
                         onClick={() => handleDeleteProperty(prop)}
                         disabled={deletingId === prop.id}
                       >
-                        {deletingId === prop.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                        {deletingId === prop.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                       </button>
                     </div>
                   </td>
@@ -568,7 +593,7 @@ export function PropertiesPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchProperties(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -579,7 +604,7 @@ export function PropertiesPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchProperties(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}
@@ -615,7 +640,7 @@ export function PropertiesPage() {
         auctions={auctions}
         onClose={() => setImportModalOpen(false)}
         onImported={async () => {
-          setActionNotice("Import des propriétés confirmé.");
+          setActionNotice(t("PROPERTY.IMPORT_CONFIRMED"));
           await fetchProperties(1);
         }}
       />

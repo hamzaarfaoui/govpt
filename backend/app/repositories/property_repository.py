@@ -2,8 +2,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import or_, text
+from sqlalchemy import and_, bindparam, exists, or_, text
 
+from app.models.auction import Auction
 from app.models.property import Property
 from app.repositories.base_repository import BaseRepository
 
@@ -151,4 +152,176 @@ class PropertyRepository(BaseRepository[Property]):
             sort_by=sort_by,
             sort_desc=sort_desc,
             custom_query=query,
+        )
+
+    @staticmethod
+    def _auction_status_clause(status_value: str, now: datetime):
+        s = status_value.strip().lower()
+        online_place = "ONLINE"
+
+        if s == "completed":
+            return or_(
+                and_(Auction.place == online_place, Property.end_at < now),
+                and_(Auction.place != online_place, Auction.end_at < now),
+            )
+
+        if s == "ongoing":
+            return or_(
+                and_(
+                    Auction.place == online_place,
+                    Property.start_at <= now,
+                    Property.end_at >= now,
+                    Property.status != "SOLD",
+                ),
+                and_(
+                    Auction.place != online_place,
+                    Auction.start_at <= now,
+                    Auction.end_at >= now,
+                ),
+            )
+
+        if s == "preparation":
+            return or_(
+                and_(
+                    Auction.place == online_place,
+                    Property.start_at >= now,
+                    Auction.pre_opening_at.isnot(None),
+                    Auction.pre_opening_at <= now,
+                ),
+                and_(
+                    Auction.place != online_place,
+                    Auction.pre_opening_at.isnot(None),
+                    Auction.pre_opening_at <= now,
+                    Auction.start_at >= now,
+                ),
+            )
+
+        if s == "soon":
+            pre_ok = or_(
+                Auction.pre_opening_at > now,
+                Auction.pre_opening_at.is_(None),
+            )
+            return or_(
+                and_(
+                    Auction.place == online_place,
+                    Property.start_at > now,
+                    pre_ok,
+                ),
+                and_(
+                    Auction.place != online_place,
+                    Property.start_at > now,
+                    pre_ok,
+                ),
+            )
+
+        return None
+
+    def list_public(
+        self,
+        page: int = 1,
+        per_page: int = 20,
+        search: str | None = None,
+        organization_id: int | None = None,
+        auction_id: int | None = None,
+        location_id: int | None = None,
+        location_ids: list[int] | None = None,
+        property_type: str | None = None,
+        auction_statuses: list[str] | tuple[str, ...] | None = None,
+        allowed_statuses: tuple[str, ...] = ("ACTIVE", "APPROVED", "CONFIRMED", "SOLD"),
+    ) -> tuple[list[Property], int]:
+        query = self.get_base_query().filter(
+            Property.active.is_(True),
+            Property.status.in_(allowed_statuses),
+        )
+
+        if organization_id is not None:
+            query = query.filter(Property.organization_id == organization_id)
+
+        if auction_id is not None:
+            query = query.filter(Property.auction_id == auction_id)
+
+        if property_type and property_type.strip():
+            query = query.filter(Property.property_type == property_type.strip())
+
+        if location_id is not None:
+            query = query.filter(
+                Property.id.in_(
+                    text(
+                        """
+                        SELECT model_id
+                        FROM model_allowed_locations
+                        WHERE model_type = :model_type AND location_id = :location_id
+                        """
+                    ).bindparams(
+                        model_type="App\\Models\\Property",
+                        location_id=location_id,
+                    )
+                )
+            )
+
+        if location_ids:
+            query = query.filter(
+                Property.id.in_(
+                    text(
+                        """
+                        SELECT DISTINCT model_id
+                        FROM model_allowed_locations
+                        WHERE model_type = :model_type AND location_id IN :location_ids
+                        """
+                    )
+                    .bindparams(model_type="App\\Models\\Property")
+                    .bindparams(bindparam("location_ids", expanding=True))
+                ).params(location_ids=location_ids)
+            )
+
+        if auction_statuses:
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            status_clauses = [
+                c for st in auction_statuses if (c := self._auction_status_clause(st, now)) is not None
+            ]
+            if status_clauses:
+                query = query.filter(
+                    exists().where(
+                        and_(
+                            Auction.id == Property.auction_id,
+                            or_(*status_clauses),
+                        )
+                    )
+                )
+
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    Property.registration_number.ilike(term),
+                    Property.property_number.ilike(term),
+                    Property.property_type.ilike(term),
+                    Property.slug.ilike(term),
+                    Property.designation.ilike(term),
+                    Property.reference_css.ilike(term),
+                    Property.customer.ilike(term),
+                    Property.city.ilike(term),
+                    Property.address.ilike(term),
+                )
+            )
+
+        return self.paginate(
+            page=page,
+            per_page=per_page,
+            custom_query=query,
+        )
+
+    def get_public_by_id(
+        self,
+        property_id: int,
+        allowed_statuses: tuple[str, ...] = ("ACTIVE", "APPROVED", "CONFIRMED", "SOLD"),
+    ) -> Property | None:
+        return (
+            self.get_base_query()
+            .filter(
+                Property.id == property_id,
+                Property.active.is_(True),
+                Property.status.in_(allowed_statuses),
+            )
+            .first()
         )

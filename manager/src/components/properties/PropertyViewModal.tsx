@@ -1,4 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Building2,
+  ClipboardList,
+  DollarSign,
+  FileText,
+  Info,
+  MapPin,
+  Users,
+  X,
+} from "lucide-react";
 import { contactsApi } from "../../api/contacts";
 import { propertiesApi } from "../../api/properties";
 import { useI18n } from "../../i18n";
@@ -8,6 +18,7 @@ import type { LocationItem } from "../../types/location";
 import type { OrganizationItem } from "../../types/organization";
 import type { PropertyItem } from "../../types/property";
 import { EntityCrmActivitiesTab } from "../crm/EntityCrmActivitiesTab";
+import { PropertyStatusBadge } from "./PropertyStatusBadge";
 
 interface BatchNumberItem {
   value?: string | number | null;
@@ -91,10 +102,24 @@ function formatLotNumbers(detail: PropertyDetail): string {
   return String(lots).trim() || "—";
 }
 
-function formatBool(val?: boolean | null): string {
-  if (val === true) return "Oui";
-  if (val === false) return "Non";
+function formatBool(
+  val: boolean | null | undefined,
+  t: (key: string) => string
+): string {
+  if (val === true) return t("PROPERTY.YES");
+  if (val === false) return t("PROPERTY.NO");
   return "—";
+}
+
+function formatMoney(val: number | string | null | undefined, locale: string): string {
+  if (val === null || val === undefined || val === "") return "—";
+  const num = Number(val);
+  if (Number.isNaN(num)) return String(val);
+  const intlLocale = locale === "en" ? "en-CA" : "fr-CA";
+  return `${num.toLocaleString(intlLocale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} $`;
 }
 
 export function PropertyViewModal({
@@ -107,7 +132,7 @@ export function PropertyViewModal({
   onClose,
   onOpenCreateActivity,
 }: PropertyViewModalProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<PropertyTab>("details");
 
   const [detail, setDetail] = useState<PropertyDetail | null>(null);
@@ -134,7 +159,15 @@ export function PropertyViewModal({
     loadedOwnersForPropertyRef.current = null;
   }, [isOpen, property]);
 
-  // Chargement unique du détail complet (avec contact_ids & location_ids)
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     if (!isOpen || !property) return;
     if (activeTab !== "details" && activeTab !== "owners") return;
@@ -157,7 +190,7 @@ export function PropertyViewModal({
       .catch((err) => {
         if (cancelled) return;
         setDetailError(
-          err instanceof Error ? err.message : "Erreur lors du chargement des détails."
+          err instanceof Error ? err.message : t("PROPERTY.DETAIL_LOAD_ERROR")
         );
       })
       .finally(() => {
@@ -167,11 +200,10 @@ export function PropertyViewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, property, activeTab]);
+  }, [isOpen, property, activeTab, t]);
 
   const current = detail ?? (property as PropertyDetail | null);
 
-  // Lazy load des propriétaires liés via contact_ids uniquement sur l'onglet "owners"
   useEffect(() => {
     if (!isOpen || !current || activeTab !== "owners") return;
     if (loadedDetailForPropertyRef.current !== current.id && loadingDetail) return;
@@ -201,7 +233,10 @@ export function PropertyViewModal({
         const idSet = new Set(ids);
         const mergedMap = new Map<number, ContactItem>();
 
-        for (const row of [...(current.contacts ?? []), ...(current.owners ?? [])]) {
+        for (const row of [
+          ...(current.contacts ?? []),
+          ...(current.owners ?? []),
+        ]) {
           if (row && typeof row.id === "number" && idSet.has(Number(row.id))) {
             mergedMap.set(Number(row.id), row);
           }
@@ -215,7 +250,11 @@ export function PropertyViewModal({
               organization_id: current.organization_id,
             } as Parameters<typeof contactsApi.list>[0]);
             for (const row of listRes.items ?? []) {
-              if (row && typeof row.id === "number" && idSet.has(Number(row.id))) {
+              if (
+                row &&
+                typeof row.id === "number" &&
+                idSet.has(Number(row.id))
+              ) {
                 mergedMap.set(Number(row.id), row);
               }
             }
@@ -246,7 +285,7 @@ export function PropertyViewModal({
       } catch (err) {
         if (cancelled) return;
         setOwnersError(
-          err instanceof Error ? err.message : "Erreur lors du chargement des propriétaires."
+          err instanceof Error ? err.message : t("PROPERTY.OWNERS_LOAD_ERROR")
         );
       } finally {
         if (!cancelled) setLoadingOwners(false);
@@ -256,19 +295,23 @@ export function PropertyViewModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, current, activeTab, loadingDetail]);
+  }, [isOpen, current, activeTab, loadingDetail, t]);
 
   const organizationLabel = useMemo(() => {
     if (!current) return "—";
     const org = organizations.find((o) => o.id === current.organization_id);
-    return org ? org.name : `Organisation #${current.organization_id}`;
-  }, [current, organizations]);
+    return org
+      ? org.name
+      : t("PROPERTY.ORG_FALLBACK", { id: current.organization_id });
+  }, [current, organizations, t]);
 
   const auctionLabel = useMemo(() => {
     if (!current?.auction_id) return "—";
     const auc = auctions.find((a) => a.id === current.auction_id);
-    return auc ? auc.name : `Encan #${current.auction_id}`;
-  }, [current, auctions]);
+    return auc
+      ? auc.name
+      : t("PROPERTY.AUCTION_FALLBACK", { id: current.auction_id });
+  }, [current, auctions, t]);
 
   const resolvedLocations = useMemo(() => {
     if (!current) return [];
@@ -286,7 +329,11 @@ export function PropertyViewModal({
   const contactsById = useMemo(() => {
     const map: Record<
       number,
-      { first_name?: string | null; last_name?: string | null; company_name?: string | null }
+      {
+        first_name?: string | null;
+        last_name?: string | null;
+        company_name?: string | null;
+      }
     > = {};
     for (const o of resolvedOwners) {
       map[o.id] = {
@@ -314,233 +361,394 @@ export function PropertyViewModal({
 
   if (!isOpen || !current) return null;
 
-  const ownersCount =
-    loadedOwnersForPropertyRef.current === current.id
-      ? resolvedOwners.length
-      : (current.contact_ids?.length ?? 0);
-
   const designationFr =
     current.designation_translate?.fr ??
     current.designation_fr ??
     current.designation ??
     "—";
-  const designationEn = current.designation_translate?.en ?? current.designation_en ?? "—";
-  const schoolTax = current.owed_taxes_school_board ?? current.school_tax ?? "—";
-  const municipalTax = current.owed_taxes_municipality ?? current.municipal_tax ?? "—";
-  const initialBid = current.bid_starting_amount ?? current.initial_bid ?? "—";
-  const acquisitionMode = current.acquisition_method ?? current.acquisition_mode ?? "—";
+  const designationEn =
+    current.designation_translate?.en ?? current.designation_en ?? "—";
+  const schoolTax = current.owed_taxes_school_board ?? current.school_tax;
+  const municipalTax = current.owed_taxes_municipality ?? current.municipal_tax;
+  const initialBid = current.bid_starting_amount ?? current.initial_bid;
+  const acquisitionMode =
+    current.acquisition_method ?? current.acquisition_mode ?? "—";
   const isActiveFlag = current.active ?? current.is_active;
   const autoMrcFlag = current.is_mrc_fees_automatic ?? current.auto_mrc_fees;
-  const autoBidFlag = current.is_starting_amount_automatic ?? current.auto_initial_bid;
+  const autoBidFlag =
+    current.is_starting_amount_automatic ?? current.auto_initial_bid;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal-card" style={{ maxWidth: "880px" }}>
-        <div className="modal-header">
-          <div>
-            <h2 className="panel-title">
-              Propriété {current.property_number ? `#${current.property_number}` : `#${current.id}`}
-            </h2>
-            <p style={{ margin: "0.2rem 0 0", fontSize: "0.85rem", color: "#64748b" }}>
-              {organizationLabel} • {auctionLabel}
+    <div
+      className="drawer-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <aside className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+        <header className="drawer-header">
+          <div className="drawer-header__main">
+            <div className="drawer-title-row">
+              <h2 className="drawer-title">
+                {t("PROPERTY.PROPERTY_SHEET_TITLE", {
+                  number: current.property_number ?? current.id,
+                })}
+              </h2>
+              <PropertyStatusBadge status={current.status} />
+            </div>
+            <p className="drawer-subtitle">
+              <Building2 size={14} />
+              <span>{organizationLabel}</span>
+              <span className="drawer-dot">•</span>
+              <span>{auctionLabel}</span>
             </p>
           </div>
-          <button type="button" className="btn-secondary" onClick={onClose}>
-            {t("COMMON.CLOSE")}
+          <button
+            type="button"
+            className="drawer-close-btn"
+            onClick={onClose}
+            aria-label={t("COMMON.CLOSE")}
+            title={t("COMMON.CLOSE")}
+          >
+            <X size={20} />
           </button>
-        </div>
+        </header>
 
-        <div
-          style={{
-            display: "flex",
-            gap: "0.5rem",
-            borderBottom: "1px solid #e2e8f0",
-            marginBottom: "1rem",
-          }}
-        >
+        <nav className="drawer-tabs" role="tablist">
           {(
             [
-              { id: "details", label: "Détails" },
-              { id: "crm", label: "Activités CRM" },
-              { id: "owners", label: `Propriétaires (${ownersCount})` },
+              { id: "details", label: t("PROPERTY.TAB_DETAILS"), icon: Info },
+              { id: "crm", label: t("PROPERTY.TAB_CRM"), icon: ClipboardList },
+              { id: "owners", label: t("PROPERTY.TAB_OWNERS"), icon: Users },
             ] as const
           ).map((tab) => {
+            const Icon = tab.icon;
             const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
-                style={{
-                  padding: "0.55rem 0.9rem",
-                  border: "none",
-                  borderBottom: selected ? "2px solid #2563eb" : "2px solid transparent",
-                  background: "transparent",
-                  fontWeight: selected ? 600 : 400,
-                  color: selected ? "#2563eb" : "#475569",
-                  cursor: "pointer",
-                }}
+                className={`drawer-tab ${selected ? "drawer-tab--active" : ""}`}
               >
-                {tab.label}
+                <Icon size={16} />
+                <span>{tab.label}</span>
               </button>
             );
           })}
-        </div>
+        </nav>
 
-        {activeTab === "details" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {detailError && <div className="login-error">{detailError}</div>}
-            {loadingDetail && (
-              <div style={{ fontSize: "0.85rem", color: "#64748b" }}>{t("COMMON.LOADING")}</div>
-            )}
+        <div className="drawer-body">
+          {activeTab === "details" && (
+            <div className="drawer-sections">
+              {detailError && <div className="login-error">{detailError}</div>}
+              {loadingDetail && (
+                <div className="drawer-loading">{t("COMMON.LOADING")}</div>
+              )}
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                gap: "0.75rem",
-              }}
-            >
-              <div><strong>Matricule :</strong> {current.property_number ?? "—"}</div>
-              <div><strong>Statut :</strong> {current.status ?? "—"}</div>
-              <div><strong>Origine :</strong> {current.origin ?? "—"}</div>
-              <div><strong>N° d'enregistrement :</strong> {current.registration_number ?? "—"}</div>
-              <div><strong>Type de propriété :</strong> {current.property_type ?? "—"}</div>
-              <div><strong>Slug :</strong> {current.slug ?? "—"}</div>
-              <div><strong>Organisation :</strong> {organizationLabel}</div>
-              <div><strong>Encan :</strong> {auctionLabel}</div>
-              <div><strong>Ville :</strong> {current.city ?? "—"}</div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <strong>Adresse :</strong> {current.address ?? current.adress ?? "—"}
-              </div>
+              <section className="drawer-section">
+                <h3 className="drawer-section-title">
+                  <Info size={16} />
+                  <span>{t("PROPERTY.GENERAL_INFO")}</span>
+                </h3>
+                <div className="drawer-info-grid">
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.PROPERTY_NUMBER")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.property_number ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.STATUS")}
+                    </span>
+                    <span className="drawer-field-value">
+                      <PropertyStatusBadge status={current.status} />
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ORIGIN")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.origin ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.REGISTRATION_NUMBER")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.registration_number ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.PROPERTY_TYPE")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.property_type ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.CITY")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.city ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ORGANIZATION")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {organizationLabel}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.AUCTION")}
+                    </span>
+                    <span className="drawer-field-value">{auctionLabel}</span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.BATCH_NUMBERS")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatLotNumbers(current)}
+                    </span>
+                  </div>
+                  <div className="drawer-field drawer-field--full">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ADDRESS")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.address ?? current.adress ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field drawer-field--full">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.SLUG")}
+                    </span>
+                    <span className="drawer-field-value drawer-field-value--mono">
+                      {current.slug ?? "—"}
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              <section className="drawer-section">
+                <h3 className="drawer-section-title">
+                  <MapPin size={16} />
+                  <span>{t("PROPERTY.LOCATIONS")}</span>
+                </h3>
+                {resolvedLocations.length > 0 ? (
+                  <div className="drawer-chips">
+                    {resolvedLocations.map((loc) => (
+                      <span key={loc.id} className="drawer-chip">
+                        <MapPin size={13} />
+                        {loc.name || `#${loc.id}`}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="drawer-empty-text">
+                    {t("PROPERTY.NO_LOCATIONS")}
+                  </p>
+                )}
+              </section>
+
+              <section className="drawer-section">
+                <h3 className="drawer-section-title">
+                  <DollarSign size={16} />
+                  <span>{t("PROPERTY.AMOUNTS_AND_ACQUISITION")}</span>
+                </h3>
+                <div className="drawer-info-grid">
+                  <div className="drawer-field drawer-field--highlight">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.INITIAL_BID")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatMoney(initialBid, locale)}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.MRC_FEES")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatMoney(current.mrc_fees, locale)}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.SCHOOL_TAX")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatMoney(schoolTax, locale)}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.MUNICIPAL_TAX")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {formatMoney(municipalTax, locale)}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ACQUISITION_NUMBER")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {current.acquisition_number ?? "—"}
+                    </span>
+                  </div>
+                  <div className="drawer-field">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.ACQUISITION_METHOD")}
+                    </span>
+                    <span className="drawer-field-value">
+                      {acquisitionMode}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="drawer-flags">
+                  <span
+                    className={`drawer-flag ${
+                      isActiveFlag ? "drawer-flag--yes" : "drawer-flag--no"
+                    }`}
+                  >
+                    {t("PROPERTY.ACTIVE")} : {formatBool(isActiveFlag, t)}
+                  </span>
+                  <span
+                    className={`drawer-flag ${
+                      current.taxable ? "drawer-flag--yes" : "drawer-flag--no"
+                    }`}
+                  >
+                    {t("PROPERTY.TAXABLE")} : {formatBool(current.taxable, t)}
+                  </span>
+                  <span
+                    className={`drawer-flag ${
+                      autoMrcFlag ? "drawer-flag--yes" : "drawer-flag--no"
+                    }`}
+                  >
+                    {t("PROPERTY.MRC_FEES_AUTO_SHORT")} :{" "}
+                    {formatBool(autoMrcFlag, t)}
+                  </span>
+                  <span
+                    className={`drawer-flag ${
+                      autoBidFlag ? "drawer-flag--yes" : "drawer-flag--no"
+                    }`}
+                  >
+                    {t("PROPERTY.INITIAL_BID_AUTO_SHORT")} :{" "}
+                    {formatBool(autoBidFlag, t)}
+                  </span>
+                </div>
+              </section>
+
+              <section className="drawer-section">
+                <h3 className="drawer-section-title">
+                  <FileText size={16} />
+                  <span>{t("PROPERTY.DESIGNATIONS_AND_EXCERPT")}</span>
+                </h3>
+                <div className="drawer-designation-grid">
+                  <div className="drawer-designation-box">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.DESIGNATION_FR")}
+                    </span>
+                    <p>{designationFr}</p>
+                  </div>
+                  <div className="drawer-designation-box">
+                    <span className="drawer-field-label">
+                      {t("PROPERTY.DESIGNATION_EN")}
+                    </span>
+                    <p>{designationEn}</p>
+                  </div>
+                </div>
+                <div className="drawer-designation-box">
+                  <span className="drawer-field-label">
+                    {t("PROPERTY.EXCERPT")}
+                  </span>
+                  <p>{current.excerpt ?? "—"}</p>
+                </div>
+              </section>
             </div>
+          )}
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: "0.75rem",
-                padding: "0.75rem",
-                border: "1px solid #e2e8f0",
-                borderRadius: "0.5rem",
-              }}
-            >
-              <div>
-                <strong>Désignation (FR) :</strong>
-                <p style={{ margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }}>{designationFr}</p>
-              </div>
-              <div>
-                <strong>Désignation (EN) :</strong>
-                <p style={{ margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }}>{designationEn}</p>
-              </div>
-            </div>
+          <EntityCrmActivitiesTab
+            isActive={activeTab === "crm"}
+            organizationId={current.organization_id}
+            propertyId={current.id}
+            contactsById={contactsById}
+            searchPlaceholder={t("PROPERTY.FILTER_CRM_PLACEHOLDER")}
+            refreshToken={crmRefreshToken}
+            onCreateActivity={onOpenCreateActivity}
+          />
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                gap: "0.75rem",
-              }}
-            >
-              <div><strong>Numéros de lots :</strong> {formatLotNumbers(current)}</div>
-              <div><strong>Frais MRC :</strong> {current.mrc_fees ?? "—"}</div>
-              <div><strong>Taxes commission scolaire :</strong> {schoolTax}</div>
-              <div><strong>Taxes municipalité :</strong> {municipalTax}</div>
-              <div><strong>Mise initiale :</strong> {initialBid}</div>
-              <div><strong>N° d'acquisition :</strong> {current.acquisition_number ?? "—"}</div>
-              <div><strong>Mode d'acquisition :</strong> {acquisitionMode}</div>
-              <div style={{ gridColumn: "span 2" }}>
-                <strong>Localisations :</strong>{" "}
-                {resolvedLocations.length > 0
-                  ? resolvedLocations.map((l) => l.name || `#${l.id}`).join(", ")
-                  : "—"}
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                gap: "1.25rem",
-                flexWrap: "wrap",
-                fontSize: "0.9rem",
-              }}
-            >
-              <span><strong>Actif :</strong> {formatBool(isActiveFlag)}</span>
-              <span><strong>Taxable :</strong> {formatBool(current.taxable)}</span>
-              <span><strong>Frais MRC auto :</strong> {formatBool(autoMrcFlag)}</span>
-              <span><strong>Mise initiale auto :</strong> {formatBool(autoBidFlag)}</span>
-            </div>
-
-            <div>
-              <strong>Extrait :</strong>
-              <p style={{ margin: "0.25rem 0 0", whiteSpace: "pre-wrap" }}>
-                {current.excerpt ?? "—"}
-              </p>
-            </div>
-          </div>
-        )}
-
-        <EntityCrmActivitiesTab
-          isActive={activeTab === "crm"}
-          organizationId={current.organization_id}
-          propertyId={current.id}
-          contactsById={contactsById}
-          searchPlaceholder="Filtrer par prénom, nom, entreprise du contact..."
-          refreshToken={crmRefreshToken}
-          onCreateActivity={onOpenCreateActivity}
-        />
-
-        {activeTab === "owners" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="Rechercher par prénom, nom, entreprise..."
-              value={ownerSearch}
-              onChange={(e) => setOwnerSearch(e.target.value)}
-            />
-            {(ownersError || detailError) && (
-              <div className="login-error">{ownersError || detailError}</div>
-            )}
-            <div className="table-responsive" style={{ overflowX: "auto" }}>
-              <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr>
-                    <th>Entreprise</th>
-                    <th>Prénom</th>
-                    <th>Nom</th>
-                    <th>Adresse</th>
-                    <th>Ville</th>
-                    <th>Code postal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loadingDetail || loadingOwners ? (
+          {activeTab === "owners" && (
+            <div className="drawer-sections">
+              <input
+                type="text"
+                className="form-input"
+                placeholder={t("PROPERTY.SEARCH_OWNER_PLACEHOLDER")}
+                value={ownerSearch}
+                onChange={(e) => setOwnerSearch(e.target.value)}
+              />
+              {(ownersError || detailError) && (
+                <div className="login-error">{ownersError || detailError}</div>
+              )}
+              <div className="table-wrapper">
+                <table className="data-table">
+                  <thead>
                     <tr>
-                      <td colSpan={6}>{t("COMMON.LOADING")}</td>
+                      <th>{t("PROPERTY.OWNER_COMPANY")}</th>
+                      <th>{t("PROPERTY.OWNER_FIRSTNAME")}</th>
+                      <th>{t("PROPERTY.OWNER_LASTNAME")}</th>
+                      <th>{t("PROPERTY.ADDRESS")}</th>
+                      <th>{t("PROPERTY.CITY")}</th>
+                      <th>{t("PROPERTY.OWNER_ZIPCODE")}</th>
                     </tr>
-                  ) : filteredOwners.length === 0 ? (
-                    <tr>
-                      <td colSpan={6}>Aucun propriétaire lié à cette propriété.</td>
-                    </tr>
-                  ) : (
-                    filteredOwners.map((owner) => (
-                      <tr key={owner.id}>
-                        <td>{owner.company_name || "—"}</td>
-                        <td>{owner.firstname || "—"}</td>
-                        <td>{owner.lastname || "—"}</td>
-                        <td>{owner.address || "—"}</td>
-                        <td>{owner.city || "—"}</td>
-                        <td>{owner.zipcode || "—"}</td>
+                  </thead>
+                  <tbody>
+                    {loadingDetail || loadingOwners ? (
+                      <tr>
+                        <td colSpan={6} className="table-empty">
+                          {t("COMMON.LOADING")}
+                        </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : filteredOwners.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="table-empty">
+                          {t("PROPERTY.NO_OWNERS_LINKED")}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredOwners.map((owner) => (
+                        <tr key={owner.id}>
+                          <td>{owner.company_name || "—"}</td>
+                          <td>{owner.firstname || "—"}</td>
+                          <td>{owner.lastname || "—"}</td>
+                          <td>{owner.address || "—"}</td>
+                          <td>{owner.city || "—"}</td>
+                          <td>{owner.zipcode || "—"}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { crmApi } from "../api/crm";
 import { useAuth } from "../auth/AuthContext";
 import { CrmActivityFormModal } from "../components/crm/CrmActivityFormModal";
@@ -39,7 +40,9 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 
 export function CrmPage() {
   const { t } = useI18n();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
   const canCreate = hasPermission([PERMISSIONS.CREATE_CRM]);
   const canEdit = hasPermission([PERMISSIONS.EDIT_CRM]);
   const canDelete = hasPermission([PERMISSIONS.DELETE_CRM]);
@@ -97,7 +100,11 @@ export function CrmPage() {
           search: search || undefined,
           activity_type: filterType || undefined,
           pipeline_stage: filterStage || undefined,
-          organization_id: filterOrgId ? Number(filterOrgId) : undefined,
+          organization_id: isOrgScoped
+            ? userOrgId
+            : filterOrgId
+            ? Number(filterOrgId)
+            : undefined,
         });
         setItems(res.items ?? []);
         setStageCounts(res.stage_counts ?? EMPTY_COUNTS);
@@ -110,12 +117,12 @@ export function CrmPage() {
           }
         );
       } catch (err) {
-        setPageError(extractErrorMessage(err, "Erreur lors du chargement des activités CRM."));
+        setPageError(extractErrorMessage(err, t("CRM.LOAD_ERROR")));
       } finally {
         setLoading(false);
       }
     },
-    [meta.per_page, search, filterType, filterStage, filterOrgId]
+    [meta.per_page, search, filterType, filterStage, isOrgScoped, userOrgId, filterOrgId, t]
   );
 
   useEffect(() => {
@@ -157,16 +164,16 @@ export function CrmPage() {
     try {
       if (activityId !== undefined) {
         await crmApi.update(activityId, payload as CrmActivityUpdatePayload);
-        setActionNotice(`${t("CRM.EDIT")} #${activityId} — ${t("COMMON.UPDATE")}`);
+        setActionNotice(t("CRM.UPDATED_NOTICE", { id: activityId }));
       } else {
         await crmApi.create(payload as CrmActivityCreatePayload);
-        setActionNotice(`${t("CRM.NEW")} — ${t("COMMON.CREATE")}`);
+        setActionNotice(t("CRM.CREATED_NOTICE"));
       }
       setModalOpen(false);
       setEditing(null);
       await fetchActivities(meta.page);
     } catch (err) {
-      setModalError(extractErrorMessage(err, "Erreur lors de l'enregistrement."));
+      setModalError(extractErrorMessage(err, t("CRM.SAVE_ERROR")));
     } finally {
       setSubmitting(false);
     }
@@ -181,10 +188,10 @@ export function CrmPage() {
 
     try {
       await crmApi.remove(id, true);
-      setActionNotice(`Activité #${id} supprimée.`);
+      setActionNotice(t("CRM.DELETE_SUCCESS", { id }));
       await fetchActivities(meta.page);
     } catch (err) {
-      setPageError(extractErrorMessage(err, "Erreur lors de la suppression."));
+      setPageError(extractErrorMessage(err, t("CRM.DELETE_ERROR")));
     } finally {
       setDeletingId(null);
     }
@@ -192,8 +199,10 @@ export function CrmPage() {
 
   function getOrganizationName(orgId: number): string {
     const found = organizations.find((o) => o.id === orgId);
-    return found ? found.name : `${t("CRM.ORGANIZATION")} #${orgId}`;
+    return found ? found.name : t("CRM.ORGANIZATION_FALLBACK", { id: orgId });
   }
+
+  const colSpan = isOrgScoped ? 5 : 6;
 
   return (
     <div
@@ -220,7 +229,7 @@ export function CrmPage() {
             {t("CRM.TITLE")}
           </h1>
           <p style={{ margin: "0.25rem 0 0", color: "#64748b", fontSize: "0.875rem" }}>
-            Suivi des interactions et pipeline ({meta.total} au total)
+            {t("CRM.SUBTITLE", { total: meta.total })}
           </p>
         </div>
 
@@ -288,19 +297,21 @@ export function CrmPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "210px" }}
-          value={filterOrgId}
-          onChange={(e) => setFilterOrgId(e.target.value)}
-        >
-          <option value="">{t("CRM.ORGANIZATION")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "210px" }}
+            value={filterOrgId}
+            onChange={(e) => setFilterOrgId(e.target.value)}
+          >
+            <option value="">{t("CRM.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="form-input"
@@ -356,11 +367,10 @@ export function CrmPage() {
         <table className="data-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th>ID</th>
               <th>{t("CRM.ACTIVITY_TYPE")}</th>
               <th>{t("CRM.PIPELINE_STAGE")}</th>
               <th>{t("CRM.SUMMARY")}</th>
-              <th>{t("CRM.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("CRM.ORGANIZATION")}</th>}
               <th>{t("CRM.NEXT_ACTION_AT")}</th>
               <th>{t("CRM.ACTIONS")}</th>
             </tr>
@@ -368,29 +378,30 @@ export function CrmPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={7}>{t("CRM.EMPTY")}</td>
+                <td colSpan={colSpan}>{t("CRM.EMPTY")}</td>
               </tr>
             ) : (
               items.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.id}</td>
                   <td>{t(`CRM.TYPES.${item.activity_type}`)}</td>
                   <td>{t(`CRM.STAGES.${item.pipeline_stage}`)}</td>
                   <td>{item.summary}</td>
-                  <td>
-                    <strong>{getOrganizationName(item.organization_id)}</strong>
-                    {(item.property_id || item.contact_id) && (
-                      <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                        {item.property_id ? `Prop #${item.property_id}` : ""}
-                        {item.property_id && item.contact_id ? " • " : ""}
-                        {item.contact_id ? `Contact #${item.contact_id}` : ""}
-                      </div>
-                    )}
-                  </td>
+                  {!isOrgScoped && (
+                    <td>
+                      <strong>{getOrganizationName(item.organization_id)}</strong>
+                      {(item.property_id || item.contact_id) && (
+                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                          {item.property_id ? t("CRM.PROPERTY_SHORT", { id: item.property_id }) : ""}
+                          {item.property_id && item.contact_id ? " • " : ""}
+                          {item.contact_id ? t("CRM.CONTACT_SHORT", { id: item.contact_id }) : ""}
+                        </div>
+                      )}
+                    </td>
+                  )}
                   <td>
                     {item.next_action_at
                       ? item.next_action_at.slice(0, 16).replace("T", " ")
@@ -401,21 +412,25 @@ export function CrmPage() {
                       {canEdit && (
                         <button
                           type="button"
-                          className="btn-secondary"
+                          className="btn-secondary btn-icon"
                           onClick={() => handleOpenEdit(item)}
                           disabled={deletingId === item.id}
+                          title={t("COMMON.EDIT")}
+                          aria-label={t("COMMON.EDIT")}
                         >
-                          {t("COMMON.EDIT")}
+                          <Pencil size={16} />
                         </button>
                       )}
                       {canDelete && (
                         <button
                           type="button"
-                          className="btn-danger"
+                          className="btn-danger btn-icon"
                           onClick={() => void handleDelete(item.id)}
                           disabled={deletingId === item.id}
+                          title={t("COMMON.DELETE")}
+                          aria-label={t("COMMON.DELETE")}
                         >
-                          {deletingId === item.id ? t("COMMON.LOADING") : t("COMMON.DELETE")}
+                          {deletingId === item.id ? t("COMMON.LOADING") : <Trash2 size={16} />}
                         </button>
                       )}
                     </div>
@@ -444,7 +459,7 @@ export function CrmPage() {
             disabled={meta.page <= 1 || loading}
             onClick={() => fetchActivities(meta.page - 1)}
           >
-            Précédent
+            {t("COMMON.PREVIOUS")}
           </button>
           <span style={{ fontSize: "0.875rem", color: "#475569" }}>
             Page {meta.page} / {meta.total_pages}
@@ -455,7 +470,7 @@ export function CrmPage() {
             disabled={meta.page >= meta.total_pages || loading}
             onClick={() => fetchActivities(meta.page + 1)}
           >
-            Suivant
+            {t("COMMON.NEXT")}
           </button>
         </div>
       )}
