@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
+import { useAuth } from "../auth/AuthContext";
 import { LocationFormModal } from "../components/locations/LocationFormModal";
 import { useI18n } from "../i18n";
 import type {
@@ -26,6 +27,9 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 
 export function LocationsPage() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
 
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -76,7 +80,11 @@ export function LocationsPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
         });
         setLocations(res.items ?? []);
         setMeta(
@@ -93,7 +101,7 @@ export function LocationsPage() {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, t]
+    [meta.per_page, search, isOrgScoped, userOrgId, selectedOrgId, t]
   );
 
   useEffect(() => {
@@ -180,6 +188,8 @@ export function LocationsPage() {
     return found ? found.name : t("LOCATION.ORGANIZATION_FALLBACK", { id: orgId });
   }
 
+  const colSpan = isOrgScoped ? 5 : 6;
+
   return (
     <div
       className="panel"
@@ -233,19 +243,21 @@ export function LocationsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "240px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{t("LOCATION.ALL_ORGANIZATIONS")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "240px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("LOCATION.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <button type="submit" className="btn-secondary">
           {t("COMMON.FILTER")}
@@ -274,7 +286,7 @@ export function LocationsPage() {
             <tr>
               <th>{t("LOCATION.NAME")}</th>
               <th>{t("LOCATION.CODE")}</th>
-              <th>{t("LOCATION.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("LOCATION.ORGANIZATION")}</th>}
               <th>{t("LOCATION.TYPE")}</th>
               <th>{t("LOCATION.EXTRACT")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
@@ -283,11 +295,11 @@ export function LocationsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : locations.length === 0 ? (
               <tr>
-                <td colSpan={6}>{t("LOCATION.NO_RESULTS")}</td>
+                <td colSpan={colSpan}>{t("LOCATION.NO_RESULTS")}</td>
               </tr>
             ) : (
               locations.map((loc) => (
@@ -296,7 +308,7 @@ export function LocationsPage() {
                     <strong>{loc.name}</strong>
                   </td>
                   <td>{loc.location_code || "—"}</td>
-                  <td>{getOrganizationName(loc.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(loc.organization_id)}</td>}
                   <td>
                     <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
                       {loc.is_municipal && (

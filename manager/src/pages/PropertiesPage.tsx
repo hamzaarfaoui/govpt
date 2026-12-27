@@ -63,7 +63,9 @@ function mergeById<T extends { id: number }>(prev: T[], incoming: T[]): T[] {
 
 export function PropertiesPage() {
   const { t } = useI18n();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
 
   const [properties, setProperties] = useState<PropertyItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -176,7 +178,11 @@ export function PropertiesPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           auction_id: selectedAuctionId === "" ? undefined : Number(selectedAuctionId),
           status: statusFilter || undefined,
         });
@@ -195,7 +201,16 @@ export function PropertiesPage() {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, selectedAuctionId, statusFilter, t]
+    [
+      meta.per_page,
+      search,
+      isOrgScoped,
+      userOrgId,
+      selectedOrgId,
+      selectedAuctionId,
+      statusFilter,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -364,6 +379,8 @@ export function PropertiesPage() {
     return found ? found.name : t("PROPERTY.AUCTION_FALLBACK", { id: aucId });
   }
 
+  const colSpan = isOrgScoped ? 5 : 6;
+
   return (
     <div
       className="panel"
@@ -429,19 +446,21 @@ export function PropertiesPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "200px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{t("PROPERTY.ALL_ORGANIZATIONS")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "200px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("PROPERTY.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="form-input"
@@ -499,7 +518,7 @@ export function PropertiesPage() {
               <th>{t("PROPERTY.PROPERTY_NUMBER")}</th>
               <th>{t("COMMON.STATUS")}</th>
               <th>{t("PROPERTY.AUCTION")}</th>
-              <th>{t("PROPERTY.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("PROPERTY.ORGANIZATION")}</th>}
               <th>{t("PROPERTY.CITY")}</th>
               <th>{t("COMMON.ACTIONS")}</th>
             </tr>
@@ -507,11 +526,11 @@ export function PropertiesPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : properties.length === 0 ? (
               <tr>
-                <td colSpan={7}>{t("PROPERTY.NO_RESULTS")}</td>
+                <td colSpan={colSpan}>{t("PROPERTY.NO_RESULTS")}</td>
               </tr>
             ) : (
               properties.map((prop) => (
@@ -521,7 +540,7 @@ export function PropertiesPage() {
                   </td>
                   <td><PropertyStatusBadge status={prop.status} /></td>
                   <td>{getAuctionName(prop.auction_id)}</td>
-                  <td>{getOrganizationName(prop.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(prop.organization_id)}</td>}
                   <td>{prop.city || "—"}</td>
                   <td>
                     <div style={{ display: "flex", gap: "0.4rem" }}>

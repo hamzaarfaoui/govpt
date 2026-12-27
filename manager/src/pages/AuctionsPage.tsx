@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { auctionsApi } from "../api/auctions";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
+import { useAuth } from "../auth/AuthContext";
 import { AuctionFormModal } from "../components/auctions/AuctionFormModal";
 import { useI18n } from "../i18n";
 import { AUCTION_TYPE_OPTIONS } from "../types/auction";
@@ -47,6 +48,9 @@ function formatAuctionType(value: string): string {
 
 export function AuctionsPage() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
   const dateLocale = locale === "en" ? "en-CA" : "fr-CA";
 
   const [auctions, setAuctions] = useState<AuctionItem[]>([]);
@@ -110,7 +114,11 @@ export function AuctionsPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           auction_type: auctionTypeFilter.trim() || undefined,
         });
         setAuctions(res.items ?? []);
@@ -128,7 +136,7 @@ export function AuctionsPage() {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, auctionTypeFilter, t]
+    [meta.per_page, search, isOrgScoped, userOrgId, selectedOrgId, auctionTypeFilter, t]
   );
 
   useEffect(() => {
@@ -215,6 +223,8 @@ export function AuctionsPage() {
     return found ? found.name : `${t("AUCTION.ORGANIZATION")} #${orgId}`;
   }
 
+  const colSpan = isOrgScoped ? 6 : 7;
+
   return (
     <div
       className="panel"
@@ -269,19 +279,21 @@ export function AuctionsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "220px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{t("AUCTION.ALL_ORGANIZATIONS")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "220px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("AUCTION.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <input
           type="text"
@@ -318,7 +330,7 @@ export function AuctionsPage() {
           <thead>
             <tr>
               <th>{t("AUCTION.NAME")}</th>
-              <th>{t("AUCTION.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("AUCTION.ORGANIZATION")}</th>}
               <th>{t("AUCTION.TYPE")}</th>
               <th>{t("AUCTION.PRE_OPENING")}</th>
               <th>{t("AUCTION.START")}</th>
@@ -329,11 +341,11 @@ export function AuctionsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : auctions.length === 0 ? (
               <tr>
-                <td colSpan={7}>{t("AUCTION.NO_RESULTS")}</td>
+                <td colSpan={colSpan}>{t("AUCTION.NO_RESULTS")}</td>
               </tr>
             ) : (
               auctions.map((auction) => (
@@ -346,7 +358,7 @@ export function AuctionsPage() {
                       </div>
                     )}
                   </td>
-                  <td>{getOrganizationName(auction.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(auction.organization_id)}</td>}
                   <td>{formatAuctionType(auction.auction_type)}</td>
                   <td>{formatDateTime(auction.pre_opening_at, dateLocale)}</td>
                   <td>{formatDateTime(auction.start_at, dateLocale)}</td>

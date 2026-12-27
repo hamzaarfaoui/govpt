@@ -40,7 +40,9 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 
 export function CrmPage() {
   const { t } = useI18n();
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
   const canCreate = hasPermission([PERMISSIONS.CREATE_CRM]);
   const canEdit = hasPermission([PERMISSIONS.EDIT_CRM]);
   const canDelete = hasPermission([PERMISSIONS.DELETE_CRM]);
@@ -98,7 +100,11 @@ export function CrmPage() {
           search: search || undefined,
           activity_type: filterType || undefined,
           pipeline_stage: filterStage || undefined,
-          organization_id: filterOrgId ? Number(filterOrgId) : undefined,
+          organization_id: isOrgScoped
+            ? userOrgId
+            : filterOrgId
+            ? Number(filterOrgId)
+            : undefined,
         });
         setItems(res.items ?? []);
         setStageCounts(res.stage_counts ?? EMPTY_COUNTS);
@@ -116,7 +122,7 @@ export function CrmPage() {
         setLoading(false);
       }
     },
-    [meta.per_page, search, filterType, filterStage, filterOrgId, t]
+    [meta.per_page, search, filterType, filterStage, isOrgScoped, userOrgId, filterOrgId, t]
   );
 
   useEffect(() => {
@@ -195,6 +201,8 @@ export function CrmPage() {
     const found = organizations.find((o) => o.id === orgId);
     return found ? found.name : t("CRM.ORGANIZATION_FALLBACK", { id: orgId });
   }
+
+  const colSpan = isOrgScoped ? 5 : 6;
 
   return (
     <div
@@ -289,19 +297,21 @@ export function CrmPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "210px" }}
-          value={filterOrgId}
-          onChange={(e) => setFilterOrgId(e.target.value)}
-        >
-          <option value="">{t("CRM.ALL_ORGANIZATIONS")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "210px" }}
+            value={filterOrgId}
+            onChange={(e) => setFilterOrgId(e.target.value)}
+          >
+            <option value="">{t("CRM.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           className="form-input"
@@ -360,7 +370,7 @@ export function CrmPage() {
               <th>{t("CRM.ACTIVITY_TYPE")}</th>
               <th>{t("CRM.PIPELINE_STAGE")}</th>
               <th>{t("CRM.SUMMARY")}</th>
-              <th>{t("CRM.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("CRM.ORGANIZATION")}</th>}
               <th>{t("CRM.NEXT_ACTION_AT")}</th>
               <th>{t("CRM.ACTIONS")}</th>
             </tr>
@@ -368,11 +378,11 @@ export function CrmPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={6}>{t("CRM.EMPTY")}</td>
+                <td colSpan={colSpan}>{t("CRM.EMPTY")}</td>
               </tr>
             ) : (
               items.map((item) => (
@@ -380,16 +390,18 @@ export function CrmPage() {
                   <td>{t(`CRM.TYPES.${item.activity_type}`)}</td>
                   <td>{t(`CRM.STAGES.${item.pipeline_stage}`)}</td>
                   <td>{item.summary}</td>
-                  <td>
-                    <strong>{getOrganizationName(item.organization_id)}</strong>
-                    {(item.property_id || item.contact_id) && (
-                      <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                        {item.property_id ? t("CRM.PROPERTY_SHORT", { id: item.property_id }) : ""}
-                        {item.property_id && item.contact_id ? " • " : ""}
-                        {item.contact_id ? t("CRM.CONTACT_SHORT", { id: item.contact_id }) : ""}
-                      </div>
-                    )}
-                  </td>
+                  {!isOrgScoped && (
+                    <td>
+                      <strong>{getOrganizationName(item.organization_id)}</strong>
+                      {(item.property_id || item.contact_id) && (
+                        <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
+                          {item.property_id ? t("CRM.PROPERTY_SHORT", { id: item.property_id }) : ""}
+                          {item.property_id && item.contact_id ? " • " : ""}
+                          {item.contact_id ? t("CRM.CONTACT_SHORT", { id: item.contact_id }) : ""}
+                        </div>
+                      )}
+                    </td>
+                  )}
                   <td>
                     {item.next_action_at
                       ? item.next_action_at.slice(0, 16).replace("T", " ")

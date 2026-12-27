@@ -4,6 +4,7 @@ import { crmApi } from "../api/crm";
 import { contactsApi } from "../api/contacts";
 import { locationsApi } from "../api/locations";
 import { organizationsApi } from "../api/organizations";
+import { useAuth } from "../auth/AuthContext";
 import { ContactFormModal } from "../components/contacts/ContactFormModal";
 import { ContactViewModal } from "../components/contacts/ContactViewModal";
 import {
@@ -55,6 +56,9 @@ function formatContactDisplayName(contact: ContactItem): string {
 
 export function ContactsPage() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const userOrgId = user?.organization_id ?? null;
+  const isOrgScoped = userOrgId !== null;
 
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
@@ -128,7 +132,11 @@ export function ContactsPage() {
           page: targetPage,
           per_page: meta.per_page,
           search: search || undefined,
-          organization_id: selectedOrgId === "" ? undefined : Number(selectedOrgId),
+          organization_id: isOrgScoped
+            ? userOrgId
+            : selectedOrgId === ""
+            ? undefined
+            : Number(selectedOrgId),
           city: cityFilter.trim() || undefined,
           uncollected_taxes:
             uncollectedTaxesFilter === "" ? undefined : uncollectedTaxesFilter === "true",
@@ -148,7 +156,16 @@ export function ContactsPage() {
         setLoading(false);
       }
     },
-    [meta.per_page, search, selectedOrgId, cityFilter, uncollectedTaxesFilter, t]
+    [
+      meta.per_page,
+      search,
+      isOrgScoped,
+      userOrgId,
+      selectedOrgId,
+      cityFilter,
+      uncollectedTaxesFilter,
+      t,
+    ]
   );
 
   useEffect(() => {
@@ -287,6 +304,8 @@ export function ContactsPage() {
     return found ? found.name : `${t("CONTACT.ORGANIZATION")} #${orgId}`;
   }
 
+  const colSpan = isOrgScoped ? 6 : 7;
+
   return (
     <div
       className="panel"
@@ -341,19 +360,21 @@ export function ContactsPage() {
           onChange={(e) => setSearchInput(e.target.value)}
         />
 
-        <select
-          className="form-input"
-          style={{ width: "210px" }}
-          value={selectedOrgId}
-          onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">{t("CONTACT.ALL_ORGANIZATIONS")}</option>
-          {organizations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </select>
+        {!isOrgScoped && (
+          <select
+            className="form-input"
+            style={{ width: "210px" }}
+            value={selectedOrgId}
+            onChange={(e) => setSelectedOrgId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">{t("CONTACT.ALL_ORGANIZATIONS")}</option>
+            {organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <input
           type="text"
@@ -403,7 +424,7 @@ export function ContactsPage() {
           <thead>
             <tr>
               <th>{t("CONTACT.NAME")}</th>
-              <th>{t("CONTACT.ORGANIZATION")}</th>
+              {!isOrgScoped && <th>{t("CONTACT.ORGANIZATION")}</th>}
               <th>{t("CONTACT.EMAIL")}</th>
               <th>{t("CONTACT.PHONE")}</th>
               <th>{t("CONTACT.CITY")}</th>
@@ -414,11 +435,11 @@ export function ContactsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7}>{t("COMMON.LOADING")}</td>
+                <td colSpan={colSpan}>{t("COMMON.LOADING")}</td>
               </tr>
             ) : contacts.length === 0 ? (
               <tr>
-                <td colSpan={7}>{t("CONTACT.NO_RESULTS")}</td>
+                <td colSpan={colSpan}>{t("CONTACT.NO_RESULTS")}</td>
               </tr>
             ) : (
               contacts.map((contact) => (
@@ -426,7 +447,7 @@ export function ContactsPage() {
                   <td>
                     <strong>{formatContactDisplayName(contact)}</strong>
                   </td>
-                  <td>{getOrganizationName(contact.organization_id)}</td>
+                  {!isOrgScoped && <td>{getOrganizationName(contact.organization_id)}</td>}
                   <td>{contact.email || "—"}</td>
                   <td>{contact.phone || "—"}</td>
                   <td>{contact.city || "—"}</td>
