@@ -56,6 +56,10 @@ export function LocationsPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
+    if (isOrgScoped) {
+      setOrganizations([]);
+      return;
+    }
     let cancelled = false;
     organizationsApi
       .listOptions()
@@ -69,7 +73,7 @@ export function LocationsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isOrgScoped]);
 
   const fetchLocations = useCallback(
     async (targetPage = 1) => {
@@ -408,6 +412,7 @@ export function LocationsPage() {
         isOpen={modalOpen}
         location={editingLocation}
         organizations={organizations}
+        lockedOrganizationId={userOrgId}
         submitting={submitting}
         errorMessage={modalError}
         onClose={closeModal}

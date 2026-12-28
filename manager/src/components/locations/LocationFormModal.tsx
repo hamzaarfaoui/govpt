@@ -11,6 +11,7 @@ interface LocationFormModalProps {
   isOpen: boolean;
   location: LocationItem | null;
   organizations: OrganizationItem[];
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -24,6 +25,7 @@ export function LocationFormModal({
   isOpen,
   location,
   organizations,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -31,6 +33,7 @@ export function LocationFormModal({
 }: LocationFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(location);
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [name, setName] = useState("");
   const [organizationId, setOrganizationId] = useState<number | "">("");
@@ -44,36 +47,46 @@ export function LocationFormModal({
     if (!isOpen) return;
     setValidationError(null);
     if (location) {
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (location.organization_id ?? "");
       setName(location.name ?? "");
-      setOrganizationId(location.organization_id ?? "");
+      setOrganizationId(nextOrg);
       setLocationCode(location.location_code ?? "");
       setExcerpt(location.excerpt ?? "");
       setIsMunicipal(Boolean(location.is_municipal));
       setUnorganizedTerritory(Boolean(location.unorganized_territory));
     } else {
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (organizations[0]?.id ?? "");
       setName("");
-      setOrganizationId(organizations[0]?.id ?? "");
+      setOrganizationId(nextOrg);
       setLocationCode("");
       setExcerpt("");
       setIsMunicipal(false);
       setUnorganizedTerritory(false);
     }
-  }, [isOpen, location, organizations]);
+  }, [isOpen, location, organizations, isOrgLocked, lockedOrganizationId]);
 
   if (!isOpen) return null;
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setValidationError(null);
 
-    if (organizationId === "") {
+    if (effectiveOrgId === "") {
       setValidationError(t("LOCATION.ERROR_ORG_REQUIRED"));
       return;
     }
 
     const payload: LocationCreatePayload | LocationUpdatePayload = {
       name: name.trim(),
-      organization_id: Number(organizationId),
+      organization_id: Number(effectiveOrgId),
       location_code: locationCode.trim() || null,
       excerpt: excerpt.trim() || null,
       is_municipal: isMunicipal,
@@ -104,7 +117,7 @@ export function LocationFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-grid-2">
+          <div className={isOrgLocked ? "form-group" : "form-grid-2"}>
             <div className="form-group">
               <label className="form-label" htmlFor="loc-name">
                 {t("LOCATION.NAME")} *
@@ -120,27 +133,29 @@ export function LocationFormModal({
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="loc-org">
-                {t("LOCATION.ORGANIZATION")} *
-              </label>
-              <select
-                id="loc-org"
-                className="form-input"
-                required
-                value={organizationId}
-                onChange={(e) =>
-                  setOrganizationId(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">-- {t("LOCATION.ORGANIZATION")} --</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="loc-org">
+                  {t("LOCATION.ORGANIZATION")} *
+                </label>
+                <select
+                  id="loc-org"
+                  className="form-input"
+                  required
+                  value={effectiveOrgId}
+                  onChange={(e) =>
+                    setOrganizationId(e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">-- {t("LOCATION.ORGANIZATION")} --</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="form-group">

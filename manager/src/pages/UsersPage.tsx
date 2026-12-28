@@ -399,6 +399,7 @@ export function UsersPage() {
       <UserFormModal
         isOpen={modalOpen}
         user={editingUser}
+        lockedOrganizationId={userOrgId}
         submitting={submitting}
         errorMessage={formError}
         onClose={() => setModalOpen(false)}
