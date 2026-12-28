@@ -130,6 +130,7 @@ export default {
     PERM_VIEW_MODULE_PROPERTIES: "View properties module",
     PERM_VIEW_ANY_PROPERTIES: "View all properties",
     PERM_VIEW_PROPERTIES: "View a property",
+    PERM_IMPORT_PROPERTIES: "Import properties",
     PERM_CREATE_PROPERTIES: "Create property",
     PERM_EDIT_PROPERTIES: "Edit property",
     PERM_DELETE_PROPERTIES: "Delete property",

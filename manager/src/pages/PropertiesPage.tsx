@@ -119,17 +119,25 @@ export function PropertiesPage() {
   useEffect(() => {
     let cancelled = false;
 
-    organizationsApi
-      .listOptions()
-      .then((list) => {
-        if (!cancelled) setOrganizations(list);
-      })
-      .catch(() => {
-        if (!cancelled) setOrganizations([]);
-      });
+    if (!isOrgScoped) {
+      organizationsApi
+        .listOptions()
+        .then((list) => {
+          if (!cancelled) setOrganizations(list);
+        })
+        .catch(() => {
+          if (!cancelled) setOrganizations([]);
+        });
+    } else {
+      setOrganizations([]);
+    }
 
     auctionsApi
-      .list({ page: 1, per_page: 100 })
+      .list({
+        page: 1,
+        per_page: 100,
+        ...(isOrgScoped ? { organization_id: userOrgId } : {}),
+      })
       .then((res) => {
         if (!cancelled) setAuctions(res.items ?? []);
       })
@@ -138,7 +146,11 @@ export function PropertiesPage() {
       });
 
     locationsApi
-      .list({ page: 1, per_page: 100 })
+      .list({
+        page: 1,
+        per_page: 100,
+        ...(isOrgScoped ? { organization_id: userOrgId } : {}),
+      })
       .then((res) => {
         if (!cancelled) setLocations(res.items ?? []);
       })
@@ -147,7 +159,11 @@ export function PropertiesPage() {
       });
 
     contactsApi
-      .list({ page: 1, per_page: 100 })
+      .list({
+        page: 1,
+        per_page: 100,
+        ...(isOrgScoped ? { organization_id: userOrgId } : {}),
+      })
       .then((res) => {
         if (!cancelled) setContacts(res.items ?? []);
       })
@@ -167,7 +183,7 @@ export function PropertiesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isOrgScoped, userOrgId]);
 
   const fetchProperties = useCallback(
     async (targetPage = 1) => {
@@ -628,6 +644,7 @@ export function PropertiesPage() {
         locations={locations}
         contacts={contacts}
         registrationDivisions={registrationDivisions}
+        lockedOrganizationId={userOrgId}
         submitting={submitting}
         errorMessage={modalError}
         onClose={closeModal}
@@ -638,6 +655,7 @@ export function PropertiesPage() {
         isOpen={importModalOpen}
         organizations={organizations}
         auctions={auctions}
+        lockedOrganizationId={userOrgId}
         onClose={() => setImportModalOpen(false)}
         onImported={async () => {
           setActionNotice(t("PROPERTY.IMPORT_CONFIRMED"));
@@ -649,6 +667,7 @@ export function PropertiesPage() {
         isOpen={crmModal.open}
         activity={crmModal.activity}
         initialContext={crmModal.initialContext}
+        lockedOrganizationId={userOrgId}
         submitting={crmModal.submitting}
         errorMessage={crmModal.error}
         onClose={handleCloseCrmModal}

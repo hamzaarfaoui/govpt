@@ -15,6 +15,7 @@ interface AuctionFormModalProps {
   auction: AuctionItem | null;
   organizations: OrganizationItem[];
   locations: LocationItem[];
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -42,11 +43,27 @@ function toIsoStringOrNull(value: string): string | null {
   return parsed.toISOString();
 }
 
+function filterLocationsByOrg(
+  locationIds: number[],
+  locations: LocationItem[],
+  orgId: number | "" | null | undefined,
+  keepUnknownWhenEdit = false
+): number[] {
+  if (orgId === "" || orgId === null || orgId === undefined) return [];
+  const targetOrgId = Number(orgId);
+  return locationIds.filter((id) => {
+    const found = locations.find((l) => Number(l.id) === Number(id));
+    if (!found) return keepUnknownWhenEdit;
+    return Number(found.organization_id) === targetOrgId;
+  });
+}
+
 export function AuctionFormModal({
   isOpen,
   auction,
   organizations,
   locations,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -54,7 +71,10 @@ export function AuctionFormModal({
 }: AuctionFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(auction);
+  console.log('lockedOrganizationId',lockedOrganizationId);
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
+  console.log('isOrgLocked',isOrgLocked);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [organizationId, setOrganizationId] = useState<number | "">("");
@@ -94,9 +114,12 @@ export function AuctionFormModal({
     setValidationError(null);
 
     if (auction) {
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (auction.organization_id ?? "");
       setName(auction.name ?? "");
       setSlug(auction.slug ?? "");
-      setOrganizationId(auction.organization_id ?? "");
+      setOrganizationId(nextOrg);
       setAuctionType(auction.auction_type ?? "");
       setObjectType(AUCTION_OBJECT_TYPE_OPTIONS[0]?.value ?? "");
       setExcerpt(auction.excerpt ?? "");
@@ -132,11 +155,14 @@ export function AuctionFormModal({
       setStateRegion(auction.state ?? "");
       setZipcode(auction.zipcode ?? "");
       setCountry(auction.country ?? "");
-      setSelectedLocationIds(auction.location_ids ?? []);
+      setSelectedLocationIds(
+        filterLocationsByOrg(auction.location_ids ?? [], locations, nextOrg, true)
+      );
     } else {
+      const nextOrg: number | "" = isOrgLocked ? (lockedOrganizationId as number) : "";
       setName("");
       setSlug("");
-      setOrganizationId("");
+      setOrganizationId(nextOrg);
       setAuctionType("");
       setObjectType("");
       setExcerpt("");
@@ -161,23 +187,19 @@ export function AuctionFormModal({
       setCountry("");
       setSelectedLocationIds([]);
     }
-  }, [isOpen, auction]);
+  }, [isOpen, auction, isOrgLocked, lockedOrganizationId, locations]);
 
   function handleOrganizationChange(nextOrg: number | "") {
+    if (isOrgLocked) return;
     setOrganizationId(nextOrg);
-    if (nextOrg === "") {
-      setSelectedLocationIds([]);
-      return;
-    }
-    setSelectedLocationIds((prev) =>
-      prev.filter((id) => {
-        const found = locations.find((l) => l.id === id);
-        return found ? found.organization_id === nextOrg : false;
-      })
-    );
+    setSelectedLocationIds((prev) => filterLocationsByOrg(prev, locations, nextOrg, false));
   }
 
   if (!isOpen) return null;
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   function validateSchedule(): string | null {
     const startTs = new Date(startAt).getTime();
@@ -206,7 +228,7 @@ export function AuctionFormModal({
     e.preventDefault();
     setValidationError(null);
 
-    if (organizationId === "") {
+    if (effectiveOrgId === "") {
       setValidationError(t("AUCTION.ERROR_ORG_REQUIRED"));
       return;
     }
@@ -226,7 +248,7 @@ export function AuctionFormModal({
         : Number.parseInt(delayBetweenProperties.trim(), 10);
 
     const payload: AuctionCreatePayload | AuctionUpdatePayload = {
-      organization_id: Number(organizationId),
+      organization_id: Number(effectiveOrgId),
       name: name.trim(),
       slug: slug.trim() || null,
       excerpt: excerpt.trim() || null,
@@ -282,7 +304,7 @@ export function AuctionFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-grid-2">
+          <div className={isOrgLocked ? "form-group" : "form-grid-2"}>
             <div className="form-group">
               <label className="form-label" htmlFor="auc-name">
                 {t("AUCTION.NAME")} *
@@ -298,34 +320,37 @@ export function AuctionFormModal({
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="auc-org">
-                {t("AUCTION.ORGANIZATION")} *
-              </label>
-              <select
-                id="auc-org"
-                className="form-input"
-                required
-                value={organizationId}
-                onChange={(e) =>
-                  handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">-- {t("AUCTION.ORGANIZATION")} --</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="auc-org">
+                  {t("AUCTION.ORGANIZATION")} *
+                </label>
+                <select
+                  id="auc-org"
+                  className="form-input"
+                  required
+                  disabled={submitting}
+                  value={effectiveOrgId}
+                  onChange={(e) =>
+                    handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">-- {t("AUCTION.ORGANIZATION")} --</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <LocationsMultiSelect
             locations={locations}
             selectedIds={selectedLocationIds}
             onChange={setSelectedLocationIds}
-            organizationId={organizationId}
+            organizationId={effectiveOrgId}
             requireOrganization
             disabled={submitting}
           />

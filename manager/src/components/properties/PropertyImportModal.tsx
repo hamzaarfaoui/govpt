@@ -9,6 +9,7 @@ interface PropertyImportModalProps {
   isOpen: boolean;
   organizations: OrganizationItem[];
   auctions: AuctionItem[];
+  lockedOrganizationId?: number | null;
   onClose: () => void;
   onImported: () => Promise<void> | void;
 }
@@ -23,10 +24,12 @@ export function PropertyImportModal({
   isOpen,
   organizations,
   auctions,
+  lockedOrganizationId = null,
   onClose,
   onImported,
 }: PropertyImportModalProps) {
   const { t } = useI18n();
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [auctionId, setAuctionId] = useState<number | "">("");
@@ -41,7 +44,7 @@ export function PropertyImportModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setOrganizationId("");
+    setOrganizationId(isOrgLocked ? (lockedOrganizationId as number) : "");
     setAuctionId("");
     setSelectedFile(null);
     setUseDefaultAddress(false);
@@ -49,12 +52,16 @@ export function PropertyImportModal({
     setPreviewResult(null);
     setLoadingDryRun(false);
     setConfirming(false);
-  }, [isOpen]);
+  }, [isOpen, isOrgLocked, lockedOrganizationId]);
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   const filteredAuctions = useMemo(() => {
-    if (organizationId === "") return [];
-    return auctions.filter((a) => a.organization_id === Number(organizationId));
-  }, [auctions, organizationId]);
+    if (effectiveOrgId === "") return [];
+    return auctions.filter((a) => Number(a.organization_id) === Number(effectiveOrgId));
+  }, [auctions, effectiveOrgId]);
 
   const detectedMapping = useMemo(() => {
     const raw = previewResult?.meta?.column_mapping;
@@ -73,6 +80,7 @@ export function PropertyImportModal({
   if (!isOpen) return null;
 
   function handleOrganizationChange(nextOrg: number | "") {
+    if (isOrgLocked) return;
     setOrganizationId(nextOrg);
     setAuctionId("");
     setPreviewResult(null);
@@ -144,7 +152,7 @@ export function PropertyImportModal({
       const res = await propertiesApi.importProperties({
         file: selectedFile,
         auction_id: Number(auctionId),
-        organization_id: organizationId === "" ? undefined : Number(organizationId),
+        organization_id: effectiveOrgId === "" ? undefined : Number(effectiveOrgId),
         use_default_address: useDefaultAddress,
         dry_run: true,
       });
@@ -166,7 +174,7 @@ export function PropertyImportModal({
       await propertiesApi.importProperties({
         file: selectedFile,
         auction_id: Number(auctionId),
-        organization_id: organizationId === "" ? undefined : Number(organizationId),
+        organization_id: effectiveOrgId === "" ? undefined : Number(effectiveOrgId),
         use_default_address: useDefaultAddress,
         dry_run: false,
       });
@@ -228,28 +236,30 @@ export function PropertyImportModal({
         </div>
 
         <form onSubmit={handleDryRunImport} className="modal-form">
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="import-org">
-                {t("PROPERTY.ORGANIZATION")}
-              </label>
-              <select
-                id="import-org"
-                className="form-input"
-                disabled={busy}
-                value={organizationId}
-                onChange={(e) =>
-                  handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">{t("PROPERTY.SELECT_ORG_OPTION")}</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className={isOrgLocked ? "form-group" : "form-grid-2"}>
+            {!isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="import-org">
+                  {t("PROPERTY.ORGANIZATION")}
+                </label>
+                <select
+                  id="import-org"
+                  className="form-input"
+                  disabled={busy}
+                  value={effectiveOrgId}
+                  onChange={(e) =>
+                    handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">{t("PROPERTY.SELECT_ORG_OPTION")}</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="form-group">
               <label className="form-label" htmlFor="import-auction">
@@ -259,7 +269,7 @@ export function PropertyImportModal({
                 id="import-auction"
                 className="form-input"
                 required
-                disabled={organizationId === "" || busy}
+                disabled={effectiveOrgId === "" || busy}
                 value={auctionId}
                 onChange={(e) => {
                   setAuctionId(e.target.value ? Number(e.target.value) : "");
@@ -267,7 +277,7 @@ export function PropertyImportModal({
                 }}
               >
                 <option value="">
-                  {organizationId === ""
+                  {effectiveOrgId === ""
                     ? t("PROPERTY.SELECT_ORG_FIRST")
                     : t("PROPERTY.SELECT_AUCTION")}
                 </option>

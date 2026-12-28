@@ -100,17 +100,25 @@ export function ContactsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    organizationsApi
-      .listOptions()
-      .then((list) => {
-        if (!cancelled) setOrganizations(list);
-      })
-      .catch(() => {
-        if (!cancelled) setOrganizations([]);
-      });
+    if (!isOrgScoped) {
+      organizationsApi
+        .listOptions()
+        .then((list) => {
+          if (!cancelled) setOrganizations(list);
+        })
+        .catch(() => {
+          if (!cancelled) setOrganizations([]);
+        });
+    } else {
+      setOrganizations([]);
+    }
 
     locationsApi
-      .list({ page: 1, per_page: 100 })
+      .list({
+        page: 1,
+        per_page: 100,
+        ...(isOrgScoped ? { organization_id: userOrgId } : {}),
+      })
       .then((res) => {
         if (!cancelled) setLocations(res.items ?? []);
       })
@@ -121,7 +129,7 @@ export function ContactsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isOrgScoped, userOrgId]);
 
   const fetchContacts = useCallback(
     async (targetPage = 1) => {
@@ -554,6 +562,7 @@ export function ContactsPage() {
         contact={editingContact}
         organizations={organizations}
         locations={locations}
+        lockedOrganizationId={userOrgId}
         submitting={submitting}
         errorMessage={modalError}
         onClose={closeModal}
@@ -564,6 +573,7 @@ export function ContactsPage() {
         isOpen={crmModal.open}
         activity={crmModal.activity}
         initialContext={crmModal.initialContext}
+        lockedOrganizationId={userOrgId}
         submitting={crmModal.submitting}
         errorMessage={crmModal.error}
         onClose={handleCloseCrmModal}

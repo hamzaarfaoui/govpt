@@ -123,7 +123,9 @@ export function CrmActivityFormModal({
     setProperties([]);
 
     if (activity) {
-      const nextOrg = isOrgScoped ? lockedOrganizationId : (activity.organization_id ?? "");
+      const nextOrg: number | "" = isOrgScoped
+        ? (lockedOrganizationId as number)
+        : (activity.organization_id ?? "");
       const nextContact = activity.contact_id ?? "";
       const nextProp = activity.property_id ?? "";
       initialContactRef.current = nextContact;
@@ -138,8 +140,8 @@ export function CrmActivityFormModal({
       return;
     }
 
-    const nextOrg = isOrgScoped
-      ? lockedOrganizationId
+    const nextOrg: number | "" = isOrgScoped
+      ? (lockedOrganizationId as number)
       : (initialContext?.organization_id ?? "");
     const nextContact = initialContext?.contact_id ?? "";
     const nextProp = initialContext?.property_id ?? "";
@@ -171,7 +173,9 @@ export function CrmActivityFormModal({
     };
   }, [isOpen, activity, initialContext, isOrgScoped, lockedOrganizationId]);
 
-  const effectiveOrgId = isOrgScoped ? lockedOrganizationId : organizationId;
+  const effectiveOrgId: number | "" = isOrgScoped
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   // Contacts de l'organisation sélectionnée (max 10)
   useEffect(() => {
