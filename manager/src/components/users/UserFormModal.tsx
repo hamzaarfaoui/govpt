@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { organizationsApi } from "../../api/organizations";
-import { rolesApi } from "../../api/roles";
+import { rolesApi, type RoleOptionItem } from "../../api/roles";
 import { useI18n } from "../../i18n";
 import type { OrganizationItem } from "../../types/organization";
-import type { RoleItem } from "../../types/role";
 import type { UserCreatePayload, UserItem, UserUpdatePayload } from "../../types/user";
 
 interface UserFormModalProps {
@@ -46,7 +45,7 @@ export function UserFormModal({
 
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(false);
-  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [roles, setRoles] = useState<RoleOptionItem[]>([]);
   const [loadingRoles, setLoadingRoles] = useState(false);
 
   useEffect(() => {
@@ -136,7 +135,7 @@ export function UserFormModal({
     setLoadingRoles(true);
 
     rolesApi
-      .listByOrganization(Number(effectiveOrgId))
+      .listOptions(Number(effectiveOrgId))
       .then((list) => {
         if (!cancelled) setRoles(list);
       })

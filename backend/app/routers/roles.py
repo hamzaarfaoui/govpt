@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.controllers.roles_controller import RolesController
 from app.core.database import get_db
-from app.core.rbac import require_permission
+from app.core.rbac import get_current_user, require_permission
 from app.models.user import User
 from app.schemas.role import (
     PermissionSummary,
@@ -14,6 +14,32 @@ from app.schemas.role import (
 )
 
 router = APIRouter(prefix="/roles", tags=["Roles & Permissions"])
+
+
+@router.get("/options")
+def list_role_options_route(
+    organization_id: int | None = None,
+    reseller_id: int | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Multi-tenant guard: an org-scoped user can only list roles of their own organization.
+    effective_org_id = (
+        current_user.organization_id
+        if current_user.organization_id is not None
+        else organization_id
+    )
+    effective_reseller_id = (
+        None if current_user.organization_id is not None else reseller_id
+    )
+
+    result = RolesController(db).list_roles(
+        page=1,
+        per_page=100,
+        organization_id=effective_org_id,
+        reseller_id=effective_reseller_id,
+    )
+    return [{"id": item.id, "name": item.name} for item in result["items"]]
 
 
 @router.get("")

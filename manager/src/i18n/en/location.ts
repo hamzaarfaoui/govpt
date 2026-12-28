@@ -14,7 +14,7 @@ export default {
   ALL_ORGANIZATIONS: "All organizations",
   SEARCH_PLACEHOLDER: "code",
   MUNICIPALITY: "Municipality",
-  MUNICIPALITY_FLAG: "Municipality (is_municipal)",
+  MUNICIPALITY_FLAG: "Municipality",
   UNORGANIZED_TERRITORY: "Unorganized territory",
   UNORGANIZED_TERRITORY_FLAG: "Unorganized territory (TNO)",
   NO_RESULTS: "No location found.",

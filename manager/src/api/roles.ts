@@ -7,6 +7,11 @@ import type {
   RoleUpdatePayload,
 } from "../types/role";
 
+export interface RoleOptionItem {
+  id: number;
+  name: string;
+}
+
 function buildQuery(params: RoleListParams = {}): string {
   const searchParams = new URLSearchParams();
   if (params.page) searchParams.set("page", String(params.page));
@@ -22,6 +27,14 @@ function buildQuery(params: RoleListParams = {}): string {
 }
 
 export const rolesApi = {
+  async listOptions(organizationId?: number): Promise<RoleOptionItem[]> {
+    const qs =
+      organizationId !== undefined && organizationId !== null
+        ? `?organization_id=${encodeURIComponent(String(organizationId))}`
+        : "";
+    return apiRequest<RoleOptionItem[]>(`/roles/options${qs}`);
+  },
+
   async list(params: RoleListParams = {}): Promise<RoleListResponse> {
     const res = await apiRequest<RoleItem[] | RoleListResponse>(`/roles${buildQuery(params)}`);
     if (Array.isArray(res)) {
