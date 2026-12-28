@@ -6,7 +6,6 @@ import type {
   CrmActivityCreatePayload,
   CrmActivityType,
   CrmActivityUpdatePayload,
-  CrmAuctionOption,
   CrmContactOption,
   CrmOrganizationOption,
   CrmPipelineStage,
@@ -23,6 +22,7 @@ interface CrmActivityFormModalProps {
   isOpen: boolean;
   activity: CrmActivity | null;
   initialContext?: CrmActivityInitialContext | null;
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -67,6 +67,7 @@ export function CrmActivityFormModal({
   isOpen,
   activity,
   initialContext,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -74,12 +75,10 @@ export function CrmActivityFormModal({
 }: CrmActivityFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(activity);
+  const isOrgScoped = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [organizations, setOrganizations] = useState<CrmOrganizationOption[]>([]);
   const [loadingOrgs, setLoadingOrgs] = useState(false);
-
-  const [auctions, setAuctions] = useState<CrmAuctionOption[]>([]);
-  const [loadingAuctions, setLoadingAuctions] = useState(false);
 
   const [contacts, setContacts] = useState<CrmContactOption[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
@@ -93,7 +92,6 @@ export function CrmActivityFormModal({
 
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [contactId, setContactId] = useState<number | "">("");
-  const [auctionId, setAuctionId] = useState<number | "">("");
   const [propertyId, setPropertyId] = useState<number | "">("");
   const [activityType, setActivityType] = useState<CrmActivityType>("NOTE");
   const [pipelineStage, setPipelineStage] = useState<CrmPipelineStage>("NEW");
@@ -121,45 +119,47 @@ export function CrmActivityFormModal({
     setDebouncedContactFilter("");
     setPropertyFilter("");
     setDebouncedPropertyFilter("");
-    setAuctions([]);
     setContacts([]);
     setProperties([]);
 
     if (activity) {
-      const nextOrg = activity.organization_id ?? "";
+      const nextOrg = isOrgScoped ? lockedOrganizationId : (activity.organization_id ?? "");
       const nextContact = activity.contact_id ?? "";
       const nextProp = activity.property_id ?? "";
       initialContactRef.current = nextContact;
       initialPropertyRef.current = nextProp;
       setOrganizationId(nextOrg);
       setContactId(nextContact);
-      setAuctionId("");
       setPropertyId(nextProp);
       setActivityType((activity.activity_type as CrmActivityType) || "NOTE");
       setPipelineStage((activity.pipeline_stage as CrmPipelineStage) || "NEW");
       setSummary(activity.summary ?? "");
       setNextActionAt(activity.next_action_at ? activity.next_action_at.slice(0, 16) : "");
-    } else {
-      const nextOrg = initialContext?.organization_id ?? "";
-      const nextContact = initialContext?.contact_id ?? "";
-      const nextProp = initialContext?.property_id ?? "";
-      initialContactRef.current = nextContact;
-      initialPropertyRef.current = nextProp;
-      setOrganizationId(nextOrg);
-      setContactId(nextContact);
-      setAuctionId("");
-      setPropertyId(nextProp);
-      setActivityType("NOTE");
-      setPipelineStage("NEW");
-      setSummary("");
-      setNextActionAt("");
+      return;
     }
+
+    const nextOrg = isOrgScoped
+      ? lockedOrganizationId
+      : (initialContext?.organization_id ?? "");
+    const nextContact = initialContext?.contact_id ?? "";
+    const nextProp = initialContext?.property_id ?? "";
+    initialContactRef.current = nextContact;
+    initialPropertyRef.current = nextProp;
+    setOrganizationId(nextOrg);
+    setContactId(nextContact);
+    setPropertyId(nextProp);
+    setActivityType("NOTE");
+    setPipelineStage("NEW");
+    setSummary("");
+    setNextActionAt("");
+
+    if (isOrgScoped) return;
 
     let cancelled = false;
     setLoadingOrgs(true);
     crmApi
       .listOrganizations()
-      .then((list) => {
+      .then((list: CrmOrganizationOption[]) => {
         if (!cancelled) setOrganizations(list);
       })
       .finally(() => {
@@ -169,33 +169,13 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, activity, initialContext]);
+  }, [isOpen, activity, initialContext, isOrgScoped, lockedOrganizationId]);
 
+  const effectiveOrgId = isOrgScoped ? lockedOrganizationId : organizationId;
+
+  // Contacts de l'organisation sélectionnée (max 10)
   useEffect(() => {
-    if (!isOpen || organizationId === "") {
-      setAuctions([]);
-      return;
-    }
-
-    let cancelled = false;
-    setLoadingAuctions(true);
-
-    crmApi
-      .listAuctionsByOrganization(Number(organizationId))
-      .then((list) => {
-        if (!cancelled) setAuctions(list);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingAuctions(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, organizationId]);
-
-  useEffect(() => {
-    if (!isOpen || organizationId === "") {
+    if (!isOpen || isEdit || effectiveOrgId === "") {
       setContacts([]);
       return;
     }
@@ -204,16 +184,20 @@ export function CrmActivityFormModal({
     setLoadingContacts(true);
 
     crmApi
-      .listContactsByOrganization(Number(organizationId), debouncedContactFilter, 10)
-      .then((list) => {
+      .listContactsByOrganization(Number(effectiveOrgId), debouncedContactFilter, 10)
+      .then((list: CrmContactOption[]) => {
         if (cancelled) return;
-        setContacts(list);
+        const limited = list.slice(0, 10);
+        setContacts(limited);
         if (
           initialContactRef.current !== "" &&
-          !list.some((c) => c.id === initialContactRef.current)
+          !limited.some((c) => c.id === initialContactRef.current)
         ) {
           setContactId("");
         }
+      })
+      .catch(() => {
+        if (!cancelled) setContacts([]);
       })
       .finally(() => {
         if (!cancelled) setLoadingContacts(false);
@@ -222,10 +206,11 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, organizationId, debouncedContactFilter]);
+  }, [isOpen, isEdit, effectiveOrgId, debouncedContactFilter]);
 
+  // Propriétés de l'organisation via ses enchères (max 10)
   useEffect(() => {
-    if (!isOpen || auctionId === "") {
+    if (!isOpen || isEdit || effectiveOrgId === "") {
       setProperties([]);
       return;
     }
@@ -234,8 +219,27 @@ export function CrmActivityFormModal({
     setLoadingProperties(true);
 
     crmApi
-      .listPropertiesByAuction(Number(auctionId), debouncedPropertyFilter, 10)
-      .then((list) => {
+      .listAuctionsByOrganization(Number(effectiveOrgId))
+      .then(async (orgAuctions) => {
+        if (cancelled || !orgAuctions.length) return [];
+        const batches = await Promise.all(
+          orgAuctions.slice(0, 6).map((a) =>
+            crmApi
+              .listPropertiesByAuction(Number(a.id), debouncedPropertyFilter, 10)
+              .catch(() => [])
+          )
+        );
+        const dedup = new Map<number, CrmPropertyOption>();
+        for (const batch of batches) {
+          for (const p of batch) {
+            if (!dedup.has(p.id)) dedup.set(p.id, p);
+            if (dedup.size >= 10) break;
+          }
+          if (dedup.size >= 10) break;
+        }
+        return Array.from(dedup.values()).slice(0, 10);
+      })
+      .then((list: CrmPropertyOption[]) => {
         if (cancelled) return;
         setProperties(list);
         if (
@@ -245,6 +249,9 @@ export function CrmActivityFormModal({
           setPropertyId("");
         }
       })
+      .catch(() => {
+        if (!cancelled) setProperties([]);
+      })
       .finally(() => {
         if (!cancelled) setLoadingProperties(false);
       });
@@ -252,7 +259,7 @@ export function CrmActivityFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, auctionId, debouncedPropertyFilter]);
+  }, [isOpen, isEdit, effectiveOrgId, debouncedPropertyFilter]);
 
   const visibleContacts = useMemo(() => {
     const q = contactFilter.trim().toLowerCase();
@@ -299,22 +306,14 @@ export function CrmActivityFormModal({
   }, [properties, propertyFilter]);
 
   function handleOrganizationChange(nextOrg: number | "") {
+    if (isOrgScoped) return;
     initialContactRef.current = "";
     initialPropertyRef.current = "";
     setOrganizationId(nextOrg);
-    setAuctionId("");
     setContactId("");
     setPropertyId("");
     setContactFilter("");
     setDebouncedContactFilter("");
-    setPropertyFilter("");
-    setDebouncedPropertyFilter("");
-  }
-
-  function handleAuctionChange(nextAuction: number | "") {
-    initialPropertyRef.current = "";
-    setAuctionId(nextAuction);
-    setPropertyId("");
     setPropertyFilter("");
     setDebouncedPropertyFilter("");
   }
@@ -325,7 +324,7 @@ export function CrmActivityFormModal({
     e.preventDefault();
     setValidationError(null);
 
-    if (organizationId === "") {
+    if (effectiveOrgId === "") {
       setValidationError(t("CRM.ERROR_ORG_REQUIRED"));
       return;
     }
@@ -344,7 +343,7 @@ export function CrmActivityFormModal({
       await onSubmit(payload, activity.id);
     } else {
       const payload: CrmActivityCreatePayload = {
-        organization_id: Number(organizationId),
+        organization_id: Number(effectiveOrgId),
         contact_id: contactId === "" ? null : Number(contactId),
         property_id: propertyId === "" ? null : Number(propertyId),
         activity_type: activityType,
@@ -357,6 +356,16 @@ export function CrmActivityFormModal({
   }
 
   const displayedError = validationError || errorMessage;
+
+  const editOrgLabel =
+    activity?.organization_name ||
+    (activity ? t("CRM.ORGANIZATION_FALLBACK", { id: activity.organization_id }) : "—");
+  const editContactLabel = activity?.contact_id
+    ? activity.contact_label || t("CRM.CONTACT_SHORT", { id: activity.contact_id })
+    : "—";
+  const editPropertyLabel = activity?.property_id
+    ? activity.property_label || t("CRM.PROPERTY_SHORT", { id: activity.property_id })
+    : "—";
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
@@ -373,133 +382,136 @@ export function CrmActivityFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-group">
-            <label className="form-label" htmlFor="crm-org">
-              {t("CRM.ORGANIZATION")} *
-            </label>
-            <select
-              id="crm-org"
-              className="form-input"
-              required
-              disabled={isEdit || submitting || loadingOrgs}
-              value={organizationId}
-              onChange={(e) =>
-                handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
-              }
-            >
-              <option value="">
-                {loadingOrgs ? t("COMMON.LOADING") : t("CRM.SELECT_ORGANIZATION")}
-              </option>
-              {organizations.map((org) => (
-                <option key={org.id} value={org.id}>
-                  {org.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {organizationId !== "" && (
-            <>
+          {isEdit && activity ? (
+            <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
               <div className="form-group">
-                <label className="form-label" htmlFor="crm-auction">
-                  {t("CRM.AUCTION")}
-                </label>
-                <select
-                  id="crm-auction"
-                  className="form-input"
-                  disabled={isEdit || submitting || loadingAuctions}
-                  value={auctionId}
-                  onChange={(e) =>
-                    handleAuctionChange(e.target.value ? Number(e.target.value) : "")
-                  }
-                >
-                  <option value="">
-                    {loadingAuctions ? t("COMMON.LOADING") : t("CRM.SELECT_AUCTION")}
-                  </option>
-                  {auctions.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
+                <label className="form-label">{t("CRM.ORGANIZATION")}</label>
+                <div className="form-input" style={{ background: "var(--bg-subtle, #f8fafc)" }}>
+                  {editOrgLabel}
+                </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="crm-contact">
-                  {t("CRM.CONTACT")}
-                </label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder={t("CRM.FILTER_CONTACT_PLACEHOLDER")}
-                  value={contactFilter}
-                  onChange={(e) => setContactFilter(e.target.value)}
-                  disabled={isEdit || submitting || loadingContacts}
-                  style={{ marginBottom: "0.35rem" }}
-                />
-                <select
-                  id="crm-contact"
-                  className="form-input"
-                  disabled={isEdit || submitting || loadingContacts}
-                  value={contactId}
-                  onChange={(e) =>
-                    setContactId(e.target.value ? Number(e.target.value) : "")
-                  }
-                >
-                  <option value="">
-                    {loadingContacts
-                      ? t("COMMON.LOADING")
-                      : visibleContacts.length === 0
-                      ? t("CRM.NO_RESULTS")
-                      : t("CRM.SELECT_CONTACT")}
-                  </option>
-                  {visibleContacts.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {formatContactLabel(c)}
-                    </option>
-                  ))}
-                </select>
+                <label className="form-label">{t("CRM.CONTACT")}</label>
+                <div className="form-input" style={{ background: "var(--bg-subtle, #f8fafc)" }}>
+                  {editContactLabel}
+                </div>
               </div>
-            </>
-          )}
 
-          {organizationId !== "" && auctionId !== "" && (
-            <div className="form-group">
-              <label className="form-label" htmlFor="crm-property">
-                {t("CRM.PROPERTY")}
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder={t("CRM.FILTER_PROPERTY_PLACEHOLDER")}
-                value={propertyFilter}
-                onChange={(e) => setPropertyFilter(e.target.value)}
-                disabled={isEdit || submitting || loadingProperties}
-                style={{ marginBottom: "0.35rem" }}
-              />
-              <select
-                id="crm-property"
-                className="form-input"
-                disabled={isEdit || submitting || loadingProperties}
-                value={propertyId}
-                onChange={(e) =>
-                  setPropertyId(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">
-                  {loadingProperties
-                    ? t("COMMON.LOADING")
-                    : visibleProperties.length === 0
-                    ? t("CRM.NO_RESULTS")
-                    : t("CRM.SELECT_PROPERTY")}
-                </option>
-                {visibleProperties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {formatPropertyLabel(p)}
-                  </option>
-                ))}
-              </select>
+              <div className="form-group">
+                <label className="form-label">{t("CRM.PROPERTY")}</label>
+                <div className="form-input" style={{ background: "var(--bg-subtle, #f8fafc)" }}>
+                  {editPropertyLabel}
+                </div>
+              </div>
             </div>
+          ) : (
+            <>
+              {!isOrgScoped && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="crm-org">
+                    {t("CRM.ORGANIZATION")} *
+                  </label>
+                  <select
+                    id="crm-org"
+                    className="form-input"
+                    required
+                    disabled={submitting || loadingOrgs}
+                    value={organizationId}
+                    onChange={(e) =>
+                      handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
+                    }
+                  >
+                    <option value="">
+                      {loadingOrgs ? t("COMMON.LOADING") : t("CRM.SELECT_ORGANIZATION")}
+                    </option>
+                    {organizations.map((org) => (
+                      <option key={org.id} value={org.id}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {effectiveOrgId !== "" && (
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="crm-contact">
+                      {t("CRM.CONTACT")}
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder={t("CRM.FILTER_CONTACT_PLACEHOLDER")}
+                      value={contactFilter}
+                      onChange={(e) => setContactFilter(e.target.value)}
+                      disabled={submitting || loadingContacts}
+                      style={{ marginBottom: "0.35rem" }}
+                    />
+                    <select
+                      id="crm-contact"
+                      className="form-input"
+                      disabled={submitting || loadingContacts}
+                      value={contactId}
+                      onChange={(e) =>
+                        setContactId(e.target.value ? Number(e.target.value) : "")
+                      }
+                    >
+                      <option value="">
+                        {loadingContacts
+                          ? t("COMMON.LOADING")
+                          : visibleContacts.length === 0
+                          ? t("CRM.NO_RESULTS")
+                          : t("CRM.SELECT_CONTACT")}
+                      </option>
+                      {visibleContacts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {formatContactLabel(c)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="crm-property">
+                      {t("CRM.PROPERTY")}
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder={t("CRM.FILTER_PROPERTY_PLACEHOLDER")}
+                      value={propertyFilter}
+                      onChange={(e) => setPropertyFilter(e.target.value)}
+                      disabled={submitting || loadingProperties}
+                      style={{ marginBottom: "0.35rem" }}
+                    />
+                    <select
+                      id="crm-property"
+                      className="form-input"
+                      disabled={submitting || loadingProperties}
+                      value={propertyId}
+                      onChange={(e) =>
+                        setPropertyId(e.target.value ? Number(e.target.value) : "")
+                      }
+                    >
+                      <option value="">
+                        {loadingProperties
+                          ? t("COMMON.LOADING")
+                          : visibleProperties.length === 0
+                          ? t("CRM.NO_RESULTS")
+                          : t("CRM.SELECT_PROPERTY")}
+                      </option>
+                      {visibleProperties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {formatPropertyLabel(p)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>

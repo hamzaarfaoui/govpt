@@ -7,6 +7,7 @@ import type {
   CrmActivityUpdatePayload,
   CrmAuctionOption,
   CrmContactOption,
+  CrmFormOptionsResponse,
   CrmOrganizationOption,
   CrmPropertyOption,
 } from "../types/crm";
@@ -47,9 +48,69 @@ function buildQuery(params: CrmActivitiesQueryParams = {}): string {
   return qs ? `?${qs}` : "";
 }
 
+export interface CrmFormOptionsQueryParams {
+  organization_id: number;
+  auction_id?: number;
+  contact_search?: string;
+  property_search?: string;
+  limit?: number;
+}
+
 export const crmApi = {
   list(params: CrmActivitiesQueryParams = {}): Promise<CrmActivitiesListResponse> {
     return apiRequest<CrmActivitiesListResponse>(`/crm/activities${buildQuery(params)}`);
+  },
+
+  async getFormOptions(params: CrmFormOptionsQueryParams): Promise<CrmFormOptionsResponse> {
+    const query = new URLSearchParams({
+      organization_id: String(params.organization_id),
+      limit: String(params.limit ?? 20),
+    });
+    if (params.auction_id !== undefined) {
+      query.set("auction_id", String(params.auction_id));
+    }
+    if (params.contact_search && params.contact_search.trim()) {
+      query.set("contact_search", params.contact_search.trim());
+    }
+    if (params.property_search && params.property_search.trim()) {
+      query.set("property_search", params.property_search.trim());
+    }
+
+    const raw = await apiRequest<{
+      auctions?: Array<Record<string, unknown>>;
+      contacts?: Array<Record<string, unknown>>;
+      properties?: Array<Record<string, unknown>>;
+    }>(`/crm/form-options?${query.toString()}`);
+
+    const auctions: CrmAuctionOption[] = (raw.auctions ?? []).map((a) => ({
+      id: Number(a.id),
+      name: String(a.name ?? a.title ?? ""),
+    }));
+
+    const contacts: CrmContactOption[] = (raw.contacts ?? []).map((c) => ({
+      id: Number(c.id),
+      company_name: (c.company_name as string | null | undefined) ?? null,
+      first_name: (c.first_name ?? c.firstname ?? null) as string | null,
+      last_name: (c.last_name ?? c.lastname ?? null) as string | null,
+      email: (c.email as string | null | undefined) ?? null,
+      adress: (c.adress ?? c.address ?? null) as string | null,
+      city: (c.city as string | null | undefined) ?? null,
+      state: (c.state as string | null | undefined) ?? null,
+      zipcode: (c.zipcode as string | null | undefined) ?? null,
+      country: (c.country as string | null | undefined) ?? null,
+    }));
+
+    const properties: CrmPropertyOption[] = (raw.properties ?? []).map((p) => ({
+      id: Number(p.id),
+      property_number: (p.property_number ?? p.number ?? null) as string | number | null,
+      adress: (p.adress ?? p.address ?? null) as string | null,
+      city: (p.city as string | null | undefined) ?? null,
+      state: (p.state as string | null | undefined) ?? null,
+      zipcode: (p.zipcode as string | null | undefined) ?? null,
+      country: (p.country as string | null | undefined) ?? null,
+    }));
+
+    return { auctions, contacts, properties };
   },
 
   create(payload: CrmActivityCreatePayload): Promise<CrmActivity> {
@@ -114,6 +175,7 @@ export const crmApi = {
       company_name: (raw.company_name as string | null | undefined) ?? null,
       first_name: (raw.first_name ?? raw.firstname ?? null) as string | null,
       last_name: (raw.last_name ?? raw.lastname ?? null) as string | null,
+      email: (raw.email as string | null | undefined) ?? null,
       adress: (raw.adress ?? raw.address ?? null) as string | null,
       city: (raw.city as string | null | undefined) ?? null,
       state: (raw.state as string | null | undefined) ?? null,

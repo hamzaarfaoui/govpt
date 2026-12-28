@@ -7,6 +7,15 @@ ActivityType = Literal["CALL", "EMAIL", "FOLLOW_UP", "NOTE"]
 PipelineStage = Literal["NEW", "IN_REVIEW", "VALIDATED", "MIGRATED"]
 
 
+class CrmActivityUserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: Optional[int] = None
+    firstname: Optional[str] = None
+    lastname: Optional[str] = None
+    email: Optional[str] = None
+
+
 class CrmActivityCreate(BaseModel):
     organization_id: int
     property_id: Optional[int] = None
@@ -29,9 +38,15 @@ class CrmActivityOut(BaseModel):
 
     id: int
     organization_id: int
+    organization_name: Optional[str] = None
     property_id: Optional[int] = None
+    property_label: Optional[str] = None
     contact_id: Optional[int] = None
+    contact_label: Optional[str] = None
     created_by: Optional[int] = None
+    created_by_name: Optional[str] = None
+    creator_name: Optional[str] = None
+    created_by_user: Optional[CrmActivityUserOut] = None
     activity_type: str
     pipeline_stage: str
     summary: str
