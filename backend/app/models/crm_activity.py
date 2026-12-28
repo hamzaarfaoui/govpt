@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base_model import BaseModel
 
@@ -42,3 +42,8 @@ class CrmActivity(BaseModel):
     next_action_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime, nullable=True, index=True
     )
+
+    organization = relationship("Organization", lazy="select")
+    property = relationship("Property", lazy="select")
+    contact = relationship("Contact", lazy="select")
+    creator = relationship("User", foreign_keys=[created_by], lazy="select")

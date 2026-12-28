@@ -17,6 +17,7 @@ export interface CrmContactOption {
   company_name?: string | null;
   first_name?: string | null;
   last_name?: string | null;
+  email?: string | null;
   adress?: string | null;
   city?: string | null;
   state?: string | null;
@@ -34,12 +35,31 @@ export interface CrmPropertyOption {
   country?: string | null;
 }
 
+export interface CrmFormOptionsResponse {
+  auctions: CrmAuctionOption[];
+  contacts: CrmContactOption[];
+  properties: CrmPropertyOption[];
+}
+
+export interface CrmActivityUserSummary {
+  id?: number;
+  firstname?: string | null;
+  lastname?: string | null;
+  email?: string | null;
+}
+
 export interface CrmActivity {
   id: number;
   organization_id: number;
+  organization_name?: string | null;
   property_id: number | null;
+  property_label?: string | null;
   contact_id: number | null;
+  contact_label?: string | null;
   created_by: number | null;
+  created_by_name?: string | null;
+  creator_name?: string | null;
+  created_by_user?: CrmActivityUserSummary | null;
   activity_type: CrmActivityType | string;
   pipeline_stage: CrmPipelineStage | string;
   summary: string;
