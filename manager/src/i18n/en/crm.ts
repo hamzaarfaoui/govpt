@@ -39,6 +39,9 @@ export default {
   DELETE_SUCCESS: "CRM activity #{id} deleted.",
   ERROR_ORG_REQUIRED: "Please select an organization.",
   ERROR_SUMMARY_REQUIRED: "Summary is required.",
+  OVERDUE: "Overdue",
+  TODAY: "Today",
+  UPCOMING: "Upcoming",
   TYPES: {
     CALL: "Call",
     EMAIL: "Email",

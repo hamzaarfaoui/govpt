@@ -333,7 +333,7 @@ export function CrmPage() {
 
     const formatted = value.slice(0, 16).replace("T", " ");
     const badgeLabel =
-      status === "overdue" ? "En retard" : status === "today" ? "Aujourd'hui" : "À venir";
+      status === "overdue" ? t("CRM.OVERDUE") : status === "today" ? t("CRM.TODAY") : t("CRM.UPCOMING");
 
     return (
       <div className="crm-due-cell">

@@ -39,6 +39,9 @@ export default {
   DELETE_SUCCESS: "Activité CRM #{id} supprimée.",
   ERROR_ORG_REQUIRED: "Veuillez sélectionner une organisation.",
   ERROR_SUMMARY_REQUIRED: "Le résumé est requis.",
+  OVERDUE: "En retard",
+  TODAY: "Aujourd'hui",
+  UPCOMING: "À venir",
   TYPES: {
     CALL: "Appel",
     EMAIL: "Courriel",
