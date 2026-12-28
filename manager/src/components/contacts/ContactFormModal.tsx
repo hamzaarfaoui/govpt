@@ -14,6 +14,7 @@ interface ContactFormModalProps {
   contact: ContactItem | null;
   organizations: OrganizationItem[];
   locations: LocationItem[];
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -31,11 +32,27 @@ function parseOptionalPositiveInt(raw: string): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+function filterLocationsByOrg(
+  locationIds: number[],
+  locations: LocationItem[],
+  orgId: number | "" | null | undefined,
+  keepUnknownWhenEdit = false
+): number[] {
+  if (orgId === "" || orgId === null || orgId === undefined) return [];
+  const targetOrgId = Number(orgId);
+  return locationIds.filter((id) => {
+    const found = locations.find((l) => Number(l.id) === Number(id));
+    if (!found) return keepUnknownWhenEdit;
+    return Number(found.organization_id) === targetOrgId;
+  });
+}
+
 export function ContactFormModal({
   isOpen,
   contact,
   organizations,
   locations,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -43,6 +60,7 @@ export function ContactFormModal({
 }: ContactFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(contact);
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [companyName, setCompanyName] = useState("");
@@ -76,7 +94,10 @@ export function ContactFormModal({
     setAllowDuplicate(false);
 
     if (contact) {
-      setOrganizationId(contact.organization_id ?? "");
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (contact.organization_id ?? "");
+      setOrganizationId(nextOrg);
       setCompanyName(contact.company_name ?? "");
       setTitle(contact.title ?? "");
       setFirstname(contact.firstname ?? "");
@@ -105,9 +126,12 @@ export function ContactFormModal({
       );
       setUncollectedTaxes(Boolean(contact.uncollected_taxes));
       setExcerpt(contact.excerpt ?? "");
-      setSelectedLocationIds(contact.location_ids ?? []);
+      setSelectedLocationIds(
+        filterLocationsByOrg(contact.location_ids ?? [], locations, nextOrg, true)
+      );
     } else {
-      setOrganizationId("");
+      const nextOrg: number | "" = isOrgLocked ? (lockedOrganizationId as number) : "";
+      setOrganizationId(nextOrg);
       setCompanyName("");
       setTitle("");
       setFirstname("");
@@ -130,35 +154,31 @@ export function ContactFormModal({
       setExcerpt("");
       setSelectedLocationIds([]);
     }
-  }, [isOpen, contact]);
+  }, [isOpen, contact, isOrgLocked, lockedOrganizationId, locations]);
 
   function handleOrganizationChange(nextOrg: number | "") {
+    if (isOrgLocked) return;
     setOrganizationId(nextOrg);
-    if (nextOrg === "") {
-      setSelectedLocationIds([]);
-      return;
-    }
-    setSelectedLocationIds((prev) =>
-      prev.filter((id) => {
-        const found = locations.find((l) => l.id === id);
-        return found ? found.organization_id === nextOrg : false;
-      })
-    );
+    setSelectedLocationIds((prev) => filterLocationsByOrg(prev, locations, nextOrg, false));
   }
 
   if (!isOpen) return null;
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setValidationError(null);
 
-    if (organizationId === "") {
+    if (effectiveOrgId === "") {
       setValidationError(t("CONTACT.ERROR_ORG_REQUIRED"));
       return;
     }
 
     const payload: ContactCreatePayload | ContactUpdatePayload = {
-      organization_id: Number(organizationId),
+      organization_id: Number(effectiveOrgId),
       company_name: companyName.trim() || null,
       title: title.trim() || null,
       firstname: firstname.trim() || null,
@@ -207,28 +227,31 @@ export function ContactFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="cnt-org">
-                {t("CONTACT.ORGANIZATION")} *
-              </label>
-              <select
-                id="cnt-org"
-                className="form-input"
-                required
-                value={organizationId}
-                onChange={(e) =>
-                  handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">-- {t("CONTACT.ORGANIZATION")} --</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className={isOrgLocked ? "form-group" : "form-grid-2"}>
+            {!isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="cnt-org">
+                  {t("CONTACT.ORGANIZATION")} *
+                </label>
+                <select
+                  id="cnt-org"
+                  className="form-input"
+                  required
+                  disabled={submitting}
+                  value={effectiveOrgId}
+                  onChange={(e) =>
+                    handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">-- {t("CONTACT.ORGANIZATION")} --</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="form-group">
               <label className="form-label" htmlFor="cnt-company">
@@ -249,7 +272,7 @@ export function ContactFormModal({
             locations={locations}
             selectedIds={selectedLocationIds}
             onChange={setSelectedLocationIds}
-            organizationId={organizationId}
+            organizationId={effectiveOrgId}
             requireOrganization
             disabled={submitting}
           />

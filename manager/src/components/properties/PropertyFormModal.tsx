@@ -23,6 +23,7 @@ interface PropertyFormModalProps {
   locations: LocationItem[];
   contacts: ContactItem[];
   registrationDivisions: RegistrationDivisionOption[];
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -54,6 +55,21 @@ function parseDecimalOrDefault(raw: string, fallback: number): number {
   return parsed === null ? fallback : parsed;
 }
 
+function filterLocationsByOrg(
+  locationIds: number[],
+  locations: LocationItem[],
+  orgId: number | "" | null | undefined,
+  keepUnknownWhenEdit = false
+): number[] {
+  if (orgId === "" || orgId === null || orgId === undefined) return [];
+  const targetOrgId = Number(orgId);
+  return locationIds.filter((id) => {
+    const found = locations.find((l) => Number(l.id) === Number(id));
+    if (!found) return keepUnknownWhenEdit;
+    return Number(found.organization_id) === targetOrgId;
+  });
+}
+
 export function PropertyFormModal({
   isOpen,
   property,
@@ -62,6 +78,7 @@ export function PropertyFormModal({
   locations,
   contacts,
   registrationDivisions,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -69,6 +86,7 @@ export function PropertyFormModal({
 }: PropertyFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(property);
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [organizationId, setOrganizationId] = useState<number | "">("");
   const [auctionId, setAuctionId] = useState<number | "">("");
@@ -110,7 +128,10 @@ export function PropertyFormModal({
     setValidationError(null);
 
     if (property) {
-      setOrganizationId(property.organization_id ?? "");
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (property.organization_id ?? "");
+      setOrganizationId(nextOrg);
       setAuctionId(property.auction_id ?? "");
       setRegistrationDivisionId(property.registration_division_id ?? "");
 
@@ -133,7 +154,14 @@ export function PropertyFormModal({
         : [];
       setBatchRows(existingBatches.length > 0 ? existingBatches : [""]);
 
-      setSelectedLocationIds((property.location_ids ?? []).map((id) => Number(id)));
+      setSelectedLocationIds(
+        filterLocationsByOrg(
+          (property.location_ids ?? []).map((id) => Number(id)),
+          locations,
+          nextOrg,
+          true
+        )
+      );
       setSelectedContactIds((property.contact_ids ?? []).map((id) => Number(id)));
 
       setTaxable(Boolean(property.taxable));
@@ -169,7 +197,8 @@ export function PropertyFormModal({
       setAddress(property.address ?? "");
       setExcerpt(property.excerpt ?? "");
     } else {
-      setOrganizationId("");
+      const nextOrg: number | "" = isOrgLocked ? (lockedOrganizationId as number) : "";
+      setOrganizationId(nextOrg);
       setAuctionId("");
       setRegistrationDivisionId("");
 
@@ -203,28 +232,33 @@ export function PropertyFormModal({
       setExcerpt("");
     }
     setContactSearch("");
-  }, [isOpen, property]);
+  }, [isOpen, property, isOrgLocked, lockedOrganizationId, locations]);
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   const filteredAuctions = useMemo(() => {
-    if (organizationId === "") return [];
-    return auctions.filter((a) => Number(a.organization_id) === Number(organizationId));
-  }, [auctions, organizationId]);
+    if (effectiveOrgId === "") return [];
+    return auctions.filter((a) => Number(a.organization_id) === Number(effectiveOrgId));
+  }, [auctions, effectiveOrgId]);
 
   const effectiveLocationOrgId: number | "" = useMemo(() => {
+    if (isOrgLocked) return lockedOrganizationId as number;
     if (auctionId !== "") {
       const foundAuction = auctions.find((a) => Number(a.id) === Number(auctionId));
       if (foundAuction) return foundAuction.organization_id;
     }
-    return organizationId;
-  }, [auctionId, auctions, organizationId]);
+    return effectiveOrgId;
+  }, [isOrgLocked, lockedOrganizationId, auctionId, auctions, effectiveOrgId]);
 
   const availableContacts = useMemo(() => {
-    if (organizationId === "") return [];
+    if (effectiveOrgId === "") return [];
     const selectedSet = new Set(selectedContactIds.map((id) => Number(id)));
 
     const byOrg = contacts.filter(
       (c) =>
-        Number(c.organization_id) === Number(organizationId) ||
+        Number(c.organization_id) === Number(effectiveOrgId) ||
         selectedSet.has(Number(c.id))
     );
 
@@ -235,7 +269,7 @@ export function PropertyFormModal({
         (id) =>
           ({
             id,
-            organization_id: Number(organizationId),
+            organization_id: Number(effectiveOrgId),
             firstname: "",
             lastname: "",
             company_name: "",
@@ -253,9 +287,10 @@ export function PropertyFormModal({
       const bSelected = selectedSet.has(Number(b.id)) ? 0 : 1;
       return aSelected - bSelected;
     });
-  }, [contacts, organizationId, contactSearch, selectedContactIds]);
+  }, [contacts, effectiveOrgId, contactSearch, selectedContactIds]);
 
   function handleOrganizationChange(nextOrg: number | "") {
+    if (isOrgLocked) return;
     setOrganizationId(nextOrg);
     setSelectedContactIds([]);
 
@@ -273,12 +308,7 @@ export function PropertyFormModal({
         : "";
     });
 
-    setSelectedLocationIds((prev) =>
-      prev.filter((id) => {
-        const loc = locations.find((l) => Number(l.id) === Number(id));
-        return loc ? Number(loc.organization_id) === Number(nextOrg) : false;
-      })
-    );
+    setSelectedLocationIds((prev) => filterLocationsByOrg(prev, locations, nextOrg, false));
   }
 
   function handleAuctionChange(nextAuctionId: number | "") {
@@ -288,16 +318,14 @@ export function PropertyFormModal({
     const foundAuction = auctions.find((a) => Number(a.id) === Number(nextAuctionId));
     if (!foundAuction) return;
 
-    if (organizationId === "") {
+    if (!isOrgLocked && organizationId === "") {
       setOrganizationId(foundAuction.organization_id);
     }
 
-    setSelectedLocationIds((prev) =>
-      prev.filter((id) => {
-        const loc = locations.find((l) => Number(l.id) === Number(id));
-        return loc ? Number(loc.organization_id) === Number(foundAuction.organization_id) : false;
-      })
-    );
+    const filterOrgId = isOrgLocked
+      ? (lockedOrganizationId as number)
+      : foundAuction.organization_id;
+    setSelectedLocationIds((prev) => filterLocationsByOrg(prev, locations, filterOrgId, false));
   }
 
   function toggleContact(contactId: number) {
@@ -331,7 +359,7 @@ export function PropertyFormModal({
     e.preventDefault();
     setValidationError(null);
 
-    if (organizationId === "") {
+    if (effectiveOrgId === "") {
       setValidationError(t("PROPERTY.REQUIRED_ORG"));
       return;
     }
@@ -357,7 +385,7 @@ export function PropertyFormModal({
     };
 
     const payload: PropertyCreatePayload | PropertyUpdatePayload = {
-      organization_id: Number(organizationId),
+      organization_id: Number(effectiveOrgId),
       auction_id: auctionId === "" ? null : Number(auctionId),
       registration_division_id:
         registrationDivisionId === "" ? null : Number(registrationDivisionId),
@@ -417,28 +445,33 @@ export function PropertyFormModal({
         {displayedError && <div className="login-error">{displayedError}</div>}
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="form-grid-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="prop-org">
-                {t("PROPERTY.ORGANIZATION")} *
-              </label>
-              <select
-                id="prop-org"
-                className="form-input"
-                required
-                value={organizationId}
-                onChange={(e) =>
-                  handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
-                }
-              >
-                <option value="">{t("PROPERTY.SELECT_ORG_OPTION")}</option>
-                {organizations.map((org) => (
-                  <option key={org.id} value={org.id}>
-                    {org.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div
+            className="form-grid-2"
+            style={{ gridTemplateColumns: isOrgLocked ? "repeat(2, 1fr)" : "repeat(3, 1fr)" }}
+          >
+            {!isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="prop-org">
+                  {t("PROPERTY.ORGANIZATION")} *
+                </label>
+                <select
+                  id="prop-org"
+                  className="form-input"
+                  required
+                  value={effectiveOrgId}
+                  onChange={(e) =>
+                    handleOrganizationChange(e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">{t("PROPERTY.SELECT_ORG_OPTION")}</option>
+                  {organizations.map((org) => (
+                    <option key={org.id} value={org.id}>
+                      {org.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="form-group">
               <label className="form-label" htmlFor="prop-auction">
@@ -447,14 +480,14 @@ export function PropertyFormModal({
               <select
                 id="prop-auction"
                 className="form-input"
-                disabled={organizationId === "" || submitting}
+                disabled={effectiveOrgId === "" || submitting}
                 value={auctionId}
                 onChange={(e) =>
                   handleAuctionChange(e.target.value ? Number(e.target.value) : "")
                 }
               >
                 <option value="">
-                  {organizationId === ""
+                  {effectiveOrgId === ""
                     ? t("PROPERTY.SELECT_ORG_FIRST")
                     : t("PROPERTY.SELECT_AUCTION")}
                 </option>
@@ -527,7 +560,7 @@ export function PropertyFormModal({
               )}
             </div>
 
-            {organizationId === "" ? (
+            {effectiveOrgId === "" ? (
               <div
                 style={{
                   padding: "0.75rem",

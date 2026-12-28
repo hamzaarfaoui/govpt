@@ -431,6 +431,7 @@ export function AuctionsPage() {
         auction={editingAuction}
         organizations={organizations}
         locations={locations}
+        lockedOrganizationId={userOrgId}
         submitting={submitting}
         errorMessage={modalError}
         onClose={closeModal}

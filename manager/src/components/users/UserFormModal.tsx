@@ -9,6 +9,7 @@ import type { UserCreatePayload, UserItem, UserUpdatePayload } from "../../types
 interface UserFormModalProps {
   isOpen: boolean;
   user: UserItem | null;
+  lockedOrganizationId?: number | null;
   submitting: boolean;
   errorMessage: string | null;
   onClose: () => void;
@@ -18,6 +19,7 @@ interface UserFormModalProps {
 export function UserFormModal({
   isOpen,
   user,
+  lockedOrganizationId = null,
   submitting,
   errorMessage,
   onClose,
@@ -25,6 +27,7 @@ export function UserFormModal({
 }: UserFormModalProps) {
   const { t } = useI18n();
   const isEdit = Boolean(user);
+  const isOrgLocked = lockedOrganizationId !== null && lockedOrganizationId !== undefined;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +51,12 @@ export function UserFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (isOrgLocked) {
+      setOrganizations([]);
+      setLoadingOrgs(false);
+      return;
+    }
+
     let cancelled = false;
     setLoadingOrgs(true);
 
@@ -66,7 +75,7 @@ export function UserFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, isOrgLocked]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,6 +86,9 @@ export function UserFormModal({
         Array.isArray(userWithRoles.roles) && userWithRoles.roles.length > 0
           ? userWithRoles.roles[0].id
           : "";
+      const nextOrg: number | "" = isOrgLocked
+        ? (lockedOrganizationId as number)
+        : (user.organization_id ?? "");
       setEmail(user.email);
       setPassword("");
       setConfirmPassword("");
@@ -86,11 +98,12 @@ export function UserFormModal({
       setLocale(user.locale || "fr");
       setCompanyName(user.company_name ?? "");
       setJobTitle(user.job_title ?? "");
-      setOrganizationId(user.organization_id ?? "");
+      setOrganizationId(nextOrg);
       setRoleId(firstRoleId);
       setActive(user.active);
       setIsStaff(user.is_staff);
     } else {
+      const nextOrg: number | "" = isOrgLocked ? (lockedOrganizationId as number) : "";
       setEmail("");
       setPassword("");
       setConfirmPassword("");
@@ -100,17 +113,21 @@ export function UserFormModal({
       setLocale("fr");
       setCompanyName("");
       setJobTitle("");
-      setOrganizationId("");
+      setOrganizationId(nextOrg);
       setRoleId("");
       setRoles([]);
       setActive(true);
       setIsStaff(false);
     }
-  }, [isOpen, user]);
+  }, [isOpen, user, isOrgLocked, lockedOrganizationId]);
+
+  const effectiveOrgId: number | "" = isOrgLocked
+    ? (lockedOrganizationId as number)
+    : organizationId;
 
   useEffect(() => {
     if (!isOpen) return;
-    if (!organizationId) {
+    if (!effectiveOrgId) {
       setRoles([]);
       return;
     }
@@ -119,7 +136,7 @@ export function UserFormModal({
     setLoadingRoles(true);
 
     rolesApi
-      .listByOrganization(Number(organizationId))
+      .listByOrganization(Number(effectiveOrgId))
       .then((list) => {
         if (!cancelled) setRoles(list);
       })
@@ -133,12 +150,12 @@ export function UserFormModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, organizationId]);
+  }, [isOpen, effectiveOrgId]);
 
   if (!isOpen) return null;
 
   function handleOrganizationChange(value: string) {
-    if (isEdit) return;
+    if (isEdit || isOrgLocked) return;
     const nextOrgId = value ? Number(value) : "";
     setOrganizationId(nextOrgId);
     setRoleId("");
@@ -188,7 +205,7 @@ export function UserFormModal({
       const createPayload: UserCreatePayload = {
         ...baseFields,
         password: trimmedPassword,
-        organization_id: organizationId === "" ? null : Number(organizationId),
+        organization_id: effectiveOrgId === "" ? null : Number(effectiveOrgId),
         reseller_id: 3,
       };
       await onSubmit(createPayload);
@@ -196,8 +213,10 @@ export function UserFormModal({
   }
 
   const lockedOrganizationLabel =
-    organizations.find((o) => o.id === Number(organizationId))?.name ||
-    (organizationId ? `${t("USER.ORGANIZATION")} #${organizationId}` : t("USER.NO_ORGANIZATION"));
+    organizations.find((o) => o.id === Number(effectiveOrgId))?.name ||
+    (effectiveOrgId
+      ? `${t("USER.ORGANIZATION")} #${effectiveOrgId}`
+      : t("USER.NO_ORGANIZATION"));
 
   const displayError = localError || errorMessage;
 
@@ -288,26 +307,17 @@ export function UserFormModal({
             </div>
           </div>
 
-          <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="user-organization">
-                {isEdit ? t("USER.ORGANIZATION") : t("USER.ORGANIZATION_REQUIRED_LABEL")}
-              </label>
-              {isEdit ? (
-                <input
-                  id="user-organization"
-                  className="form-input"
-                  type="text"
-                  value={lockedOrganizationLabel}
-                  disabled
-                  readOnly
-                />
-              ) : (
+          <div className={isEdit || isOrgLocked ? "form-group" : "form-grid-2"}>
+            {!isEdit && !isOrgLocked && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="user-organization">
+                  {t("USER.ORGANIZATION_REQUIRED_LABEL")}
+                </label>
                 <select
                   id="user-organization"
                   className="form-input"
                   required
-                  value={organizationId}
+                  value={effectiveOrgId}
                   onChange={(e) => handleOrganizationChange(e.target.value)}
                   disabled={loadingOrgs}
                 >
@@ -322,8 +332,24 @@ export function UserFormModal({
                     </option>
                   ))}
                 </select>
-              )}
-            </div>
+              </div>
+            )}
+
+            {isEdit && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="user-organization">
+                  {t("USER.ORGANIZATION")}
+                </label>
+                <input
+                  id="user-organization"
+                  className="form-input"
+                  type="text"
+                  value={lockedOrganizationLabel}
+                  disabled
+                  readOnly
+                />
+              </div>
+            )}
 
             <div className="form-group">
               <label className="form-label" htmlFor="user-role">
@@ -334,10 +360,10 @@ export function UserFormModal({
                 className="form-input"
                 value={roleId}
                 onChange={(e) => setRoleId(e.target.value ? Number(e.target.value) : "")}
-                disabled={!organizationId || loadingRoles}
+                disabled={!effectiveOrgId || loadingRoles}
               >
                 <option value="">
-                  {!organizationId
+                  {!effectiveOrgId
                     ? t("USER.SELECT_ORG_FIRST_ROLE")
                     : loadingRoles
                       ? t("USER.LOADING_ROLES")
