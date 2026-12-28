@@ -1,6 +1,7 @@
 from typing import Any, Optional
 
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
 from app.models.crm_activity import CrmActivity
 from app.repositories.base_repository import BaseRepository
@@ -22,7 +23,12 @@ class CrmActivityRepository(BaseRepository[CrmActivity]):
         sort_by: str | None = None,
         sort_desc: bool | None = None,
     ) -> tuple[list[CrmActivity], int]:
-        query = self.get_base_query()
+        query = self.get_base_query().options(
+            selectinload(CrmActivity.organization),
+            selectinload(CrmActivity.property),
+            selectinload(CrmActivity.contact),
+            selectinload(CrmActivity.creator),
+        )
         if search and search.strip():
             query = query.filter(CrmActivity.summary.ilike(f"%{search.strip()}%"))
 
